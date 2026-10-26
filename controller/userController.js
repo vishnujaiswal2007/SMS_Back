@@ -5160,176 +5160,225 @@ class userController {
   // Update Profile And Documents
   // ============================================================
 
-  static updateProfileAndDocuments = async (req, res) => {
-    // ==========================================================
-    // BASIC DATE / TIME
-    // ==========================================================
+  
+static updateProfileAndDocuments = async (req, res) => {
+  // ==========================================================
+  // BASIC DATE / TIME
+  // ==========================================================
 
-    const date = new Date();
+  const date = new Date();
 
-    const day = String(date.getDate()).padStart(2, "0");
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const year = date.getFullYear();
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const year = date.getFullYear();
 
-    const documentDate = `${day}_${month}_${year}`;
-    const createdDate = `${day}/${month}/${year}`;
+  const documentDate = `${day}_${month}_${year}`;
+  const createdDate = `${day}/${month}/${year}`;
 
-    const timeStamp =
-      `${date.getHours()}_` +
-      `${date.getMinutes()}_` +
-      `${date.getSeconds()}_` +
-      `${date.getMilliseconds()}`;
+  const timeStamp =
+    `${date.getHours()}_` +
+    `${date.getMinutes()}_` +
+    `${date.getSeconds()}_` +
+    `${date.getMilliseconds()}`;
 
-    // ==========================================================
-    // TYPE
-    // ==========================================================
+  // ==========================================================
+  // TYPE
+  // ==========================================================
 
-    const type = req.params.type;
+  const type = req.params.type;
 
+  // ==========================================================
+  // DATABASE CONFIGURATION
+  // ==========================================================
 
-    // ==========================================================
-    // ALLOWED TYPES
-    // ==========================================================
+  const databaseMap = {
+    SST: {
+      database: "SST",
+      collection: "Profile",
+    },
 
-    const allowedTypes = ["SST", "Bachelor of Science", "Bachelor of Commerce", "Bachelor of Arts"];
+    MSC: {
+      database: "MSC",
+      collection: "Profile",
+    },
 
-    if (!allowedTypes.includes(type)) {
+    PRO: {
+      database: "PRO",
+      collection: "Profile",
+    },
+
+    "Bachelor of Arts": {
+      database: "NepUG",
+      collectionCode: "PRE006",
+    },
+
+    "Bachelor of Science": {
+      database: "NepUG",
+      collectionCode: "PRE007",
+    },
+
+    "Bachelor of Commerce": {
+      database: "NepUG",
+      collectionCode: "PRE008",
+    },
+  };
+
+  const dbConfig = databaseMap[type];
+
+  if (!dbConfig) {
+    return res.status(200).send({
+      status: "failed",
+      message: "Invalid profile type.",
+    });
+  }
+
+  try {
+    // ========================================================
+    // READ FORM DATA
+    // ========================================================
+
+    const candidate = JSON.parse(req.body.candidate);
+
+    const originalCandidate = JSON.parse(
+      req.body.originalCandidate || "{}"
+    );
+
+    const documentInfo = JSON.parse(
+      req.body.documentInfo || "[]"
+    );
+
+    // ========================================================
+    // BASIC VALIDATION
+    // ========================================================
+
+    if (!candidate.EnrolmentNumber) {
       return res.status(200).send({
         status: "failed",
-        message: "Invalid profile type",
+        message: "EnrolmentNumber is required.",
       });
     }
 
-    try {
-      // ========================================================
-      // READ FORM DATA
-      // ========================================================
+    // ========================================================
+    // COLLECTION SELECTION
+    // ========================================================
 
-      const candidate = JSON.parse(req.body.candidate);
+    let collectionName = dbConfig.collection;
 
-      const originalCandidate = JSON.parse(req.body.originalCandidate || "{}");
-
-      const documentInfo = JSON.parse(req.body.documentInfo || "[]");
-
-      // ========================================================
-      // BASIC VALIDATION
-      // ========================================================
-
-      if (!candidate.EnrolmentNumber) {
-        return res.status(200).send({
-          status: "failed",
-          message: "EnrolmentNumber is required.",
-        });
-      }
-
-      // ========================================================
-      // PROGRAM LABEL
-      // ========================================================
-
+    if (dbConfig.collectionCode) {
       const labelMap = {
-        PRE006: "BAN",
-        PRE007: "BSN",
-        PRE008: "BCN",
+        PRE006: "BAN_PROFILE",
+        PRE007: "BSN_PROFILE",
+        PRE008: "BCN_PROFILE",
       };
 
-      const profileLabel = labelMap[candidate.PRG_CODE];
+      collectionName = labelMap[candidate.PRG_CODE];
 
-      if (!profileLabel) {
+      if (
+        !collectionName ||
+        candidate.PRG_CODE !== dbConfig.collectionCode
+      ) {
         return res.status(200).send({
           status: "failed",
           message:
-            "Invalid PRG_CODE. Profile collection could not be determined.",
+            "PRG_CODE does not match the selected profile type.",
         });
       }
+    }
 
-      // ========================================================
-      // BASIC IDENTIFICATION
-      // ========================================================
+    // ========================================================
+    // BASIC IDENTIFICATION
+    // ========================================================
 
-      const enrolmentNumber = String(candidate.EnrolmentNumber).toUpperCase();
+    const enrolmentNumber = String(
+      candidate.EnrolmentNumber
+    ).toUpperCase();
 
-      const yearOfAdmission = String(candidate.YearOfAdmission || "");
+    const yearOfAdmission = String(
+      candidate.YearOfAdmission || ""
+    );
 
-      // ========================================================
-      // FILE ARRAYS
-      // ========================================================
+    // ========================================================
+    // FILE ARRAYS
+    // ========================================================
 
-      const photoFile = req.files?.photo?.[0] || null;
+    const photoFile = req.files?.photo?.[0] || null;
 
-      const supportingFiles = req.files?.supportingDocuments || [];
+    const supportingFiles =
+      req.files?.supportingDocuments || [];
 
-      // ========================================================
-      // DOCUMENT INFO / FILE COUNT VALIDATION
-      // ========================================================
+    // ========================================================
+    // DOCUMENT INFO VALIDATION
+    // ========================================================
 
-      if (documentInfo.length !== supportingFiles.length) {
-        return res.status(200).send({
-          status: "failed",
-          message:
-            "Supporting document information does not match uploaded files.",
-        });
-      }
+    if (!Array.isArray(documentInfo)) {
+      return res.status(200).send({
+        status: "failed",
+        message: "Invalid document information.",
+      });
+    }
 
-      // ========================================================
-      // MONGODB CONNECTION
-      // ========================================================
+    if (documentInfo.length !== supportingFiles.length) {
+      return res.status(400).send({
+        status: "failed",
+        message:
+          "Supporting document information does not match uploaded files.",
+      });
+    }
 
-      const client = new MongoClient(URL);
+    // ========================================================
+    // MONGODB CONNECTION
+    // ========================================================
 
+    const client = new MongoClient(URL);
+
+    try {
       await client.connect();
 
-      try {
-        // ======================================================
-        // DATABASE
-        // ======================================================
+      // ======================================================
+      // SELECT DATABASE AND COLLECTION
+      // ======================================================
 
-        const database = client.db("NepUG");
+      const database = client.db(dbConfig.database);
 
-        const collection = database.collection(`${profileLabel}_PROFILE`);
+      const collection = database.collection(collectionName);
 
-        // ======================================================
-        // GET OLD ACTIVE PROFILE
-        // ======================================================
+      // ======================================================
+      // GET OLD ACTIVE PROFILE
+      // ======================================================
 
-        const oldCandidate = await collection.findOne({
-          EnrolmentNumber: candidate.EnrolmentNumber,
+      const oldCandidate = await collection.findOne({
+        EnrolmentNumber: candidate.EnrolmentNumber,
+        PDF: "PDF",
+      });
 
-          PDF: "PDF",
+      // ======================================================
+      // OLD PROFILE NOT FOUND
+      // ======================================================
+
+      if (!oldCandidate) {
+        return res.status(200).send({
+          status: "failed",
+          message: "Active profile record not found.",
         });
+      }
 
-        // ======================================================
-        // OLD PROFILE NOT FOUND
-        // ======================================================
+      // ======================================================
+      // CREATE NEW PROFILE FROM OLD PROFILE
+      // PRESERVE OLD DATA AND APPLY NEW CHANGES
+      // ======================================================
 
-        if (!oldCandidate) {
-          return res.status(404).send({
-            status: "failed",
-            message: "Active profile record not found.",
-          });
-        }
+      const newCandidate = {
+        ...oldCandidate,
+        ...candidate,
+      };
 
-        // ======================================================
-        // CREATE NEW PROFILE FROM OLD PROFILE
-        //
-        // IMPORTANT:
-        // OLD DATA IS PRESERVED FIRST
-        // THEN FRONTEND CHANGES ARE APPLIED
-        // ======================================================
+      // ======================================================
+      // REMOVE OLD MONGODB ID
+      // ======================================================
 
-        const newCandidate = {
-          ...oldCandidate,
-          ...candidate,
-        };
+      delete newCandidate._id;
 
-        // ======================================================
-        // REMOVE OLD MONGODB _id
-        //
-        // New record must get a NEW _id
-        // ======================================================
-
-        delete newCandidate._id;
-
-        // ======================================================
+       // ======================================================
         // PRESERVE OLD SUPPORTING DOCUMENTS
         // ======================================================
 
@@ -5341,7 +5390,7 @@ class userController {
           }));
         }
 
-        // ======================================================
+           // ======================================================
         // PRESERVE OLD PHOTO SUPPORTING DOCUMENT
         // ======================================================
 
@@ -5353,7 +5402,7 @@ class userController {
 
         let candidatureDocument = oldCandidate.CandidatureDocument;
 
-        // ======================================================
+          // ======================================================
         // CANDIDATURE ACTIVE
         //
         // If candidature becomes Active,
@@ -5366,7 +5415,7 @@ class userController {
           delete newCandidate.CandidatureDocument;
         }
 
-        // ======================================================
+          // ======================================================
         // SAVE NEW PHOTO
         // ======================================================
 
@@ -5582,6 +5631,8 @@ class userController {
           });
         }
 
+
+
         // ======================================================
         // UPDATE PHOTO SUPPORTING DOCUMENT
         // ======================================================
@@ -5628,17 +5679,17 @@ class userController {
         // Only PDF changes from PDF -> ---
         // ======================================================
 
-        // await collection.updateOne(
-        //   {
-        //     _id: oldCandidate._id,
-        //     PDF: "PDF",
-        //   },
-        //   {
-        //     $set: {
-        //       PDF: "---",
-        //     },
-        //   },
-        // );
+        await collection.updateOne(
+          {
+            _id: oldCandidate._id,
+            PDF: "PDF",
+          },
+          {
+            $set: {
+              PDF: "---",
+            },
+          },
+        );
 
         // ======================================================
         // INSERT NEW PROFILE
@@ -5646,39 +5697,42 @@ class userController {
         // New _id will automatically be generated by MongoDB.
         // ======================================================
 
-        // await collection.insertOne(newCandidate);
+        await collection.insertOne(newCandidate);
 
-        // ======================================================
-        // SUCCESS
-        // ======================================================
+      // ======================================================
+      // SUCCESS
+      // ======================================================
 
-        return res.send({
-          status: "success",
-
-          message:
-            "Profile, photo and supporting documents updated successfully.",
-        });
-      } finally {
-        // ======================================================
-        // CLOSE MONGODB CONNECTION
-        // ======================================================
-
-        await client.close();
-      }
-    } catch (error) {
-      // ========================================================
-      // ERROR
-      // ========================================================
-
-      console.error("updateProfileAndDocuments error:", error);
-
-      return res.status(500).send({
-        status: "failed",
-
-        message: error.message || "Internal Server Error",
+      return res.send({
+        status: "success",
+        message:
+          "Profile data prepared successfully.",
       });
+    } finally {
+      // ======================================================
+      // CLOSE MONGODB CONNECTION
+      // ======================================================
+
+      await client.close();
     }
-  };
+  } catch (error) {
+    // ========================================================
+    // ERROR HANDLING
+    // ========================================================
+
+    console.error(
+      "updateProfileAndDocuments error:",
+      error
+    );
+
+    return res.status(500).send({
+      status: "failed",
+      message:
+        error.message || "Internal Server Error",
+    });
+  }
+};
+
 
   // ============================================================
   // Attendance Sheet API

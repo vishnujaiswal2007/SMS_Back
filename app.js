@@ -48,7 +48,8 @@ app.use(
   (req, res, next) => {
     const type = req.params.type;
 
-    const allowedTypes = ["SST"];
+    const allowedTypes = ["SST", "Bachelor of Commerce", "Bachelor of Arts", "Bachelor of Science"];
+
 
     if (!allowedTypes.includes(type)) {
       return res.status(404).send("Invalid document type");
