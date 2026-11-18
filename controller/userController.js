@@ -1205,6 +1205,8 @@ class userController {
             .collection("DiciplineDetails")
             .findOne({ DISCIPLINE: disciplineMinor?.DISCIPLINE });
 
+            // console.log("Details", disciplineMinorDetails)
+
           //-------------
           //Major and Minor Papers of Major Minor Discipline
           //-----------
@@ -1318,6 +1320,7 @@ class userController {
               DateOfModification: "",
               DateofCreation: formattedDate,
               PDF: "PDF",
+              Candidature: "Active",
             },
 
             Result: {
@@ -1548,6 +1551,7 @@ class userController {
               ...(row?.skil != null && {
                 Skill: row?.skil,
               }),
+              PDF: "PDF",
             },
 
             //Transcript
@@ -4445,7 +4449,7 @@ class userController {
       .find({
         PRG_CODE: myobj.PRG,
         DB_CL: myobj.semester.DB_CL,
-        session: myobj.session,
+        // session: myobj.session,
       })
       .toArray();
     res.status(200).send({
@@ -5738,20 +5742,34 @@ static updateProfileAndDocuments = async (req, res) => {
   // Attendance Sheet API
   // ============================================================
 
-  static getAttendanceNep = async (req, res) => {
-    const myobj = req.body;
+  
+static getAttendanceNep = async (req, res) => {
+  const myobj = req.body;
 
-    // console.log("first",myobj)
-    const client = new MongoClient(URL);
+  // console.log("Myobje", myobj)
+  let client;
+
+  try {
+    // =====================================
+    // 1. MONGODB CONNECTION
+    // =====================================
+    client = new MongoClient(URL);
     await client.connect();
 
-    //=================
-    //== PROFILE DATA =
-    //=================
+    // =====================================
+    // 2. COLLECTION NAMES
+    // =====================================
+    const profileCollection =
+      myobj.sem.toString().slice(0, 3) + "_PROFILE";
 
+    const resultCollection = myobj.sem + "_RESULT";
+
+    // =====================================
+    // 3. FETCH PROFILE DATA
+    // =====================================
     const ProfileData = await client
       .db("NepUG")
-      .collection(myobj.sem.toString().slice(0, 3) + "_PROFILE")
+      .collection(profileCollection)
       .find({
         // Session: myobj.session,
         PDF: "PDF",
@@ -5760,80 +5778,143 @@ static updateProfileAndDocuments = async (req, res) => {
       })
       .toArray();
 
-    // console.log("Profile", ProfileData)
-
+    // =====================================
+    // 4. FETCH RESULT DATA
+    // =====================================
     const RollData = await client
       .db("NepUG")
-      .collection(myobj.sem + "_RESULT")
+      .collection(resultCollection)
       .find(
-        { PDF: "PDF" },
+        { Session: myobj.session, PDF: "PDF" },
         {
           projection: {
             _id: 0,
             EnrolmentNumber: 1,
             RollNumber: 1,
+
             MajorDiscipline1: 1,
             MajorDiscipline2: 1,
-            ...(myobj.PRG === "PRE008" && { MajorDiscipline3: 1 }),
+            MajorDiscipline3: 1,
+
+            MajorDiscipline1Practical: 1,
+            MajorDiscipline2Practical: 1,
+            MajorDiscipline3Practical: 1,
+
             MinorDiscipline: 1,
+            MinorDisciplinePractical: 1,
           },
-        },
+        }
       )
       .toArray();
 
-    // console.log("Roll Data ", RollData)
+    // =====================================
+    // 5. CREATE RESULT LOOKUP
+    // =====================================
+    const rollMap = new Map(
+      RollData.map((roll) => [
+        roll.EnrolmentNumber,
+        roll,
+      ])
+    );
 
-    const FinalData = ProfileData.map((profile) => {
-      const rollInfo = RollData.find(
-        (roll) => roll.EnrolmentNumber === profile.EnrolmentNumber,
-      );
+    // =====================================
+    // 6. MERGE PROFILE AND RESULT DATA
+    // =====================================
+    const FinalData = ProfileData
+      .map((profile) => {
+        const rollInfo = rollMap.get(
+          profile.EnrolmentNumber
+        );
 
-      // RollData EnrolmentNumber Not Found
-      if (!rollInfo) {
-        // console.log(
-        //   "❌ Roll Data नहीं मिला, record skipped:",
-        //   profile.EnrolmentNumber
-        // );
+        // Result record not found
+        if (!rollInfo) {
+          return null;
+        }
 
-        return null;
-      }
+        return {
+          // ---------------------------------
+          // PROFILE INFORMATION
+          // ---------------------------------
+          PRG_CODE: profile.PRG_CODE,
+          ProgrameName: profile.ProgrameName,
+          YearOfAdmission: profile.YearOfAdmission,
+          EnrolmentNumber: profile.EnrolmentNumber,
 
-      // console.log("✅ Roll Data:", rollInfo);
+          Name: profile.Name,
+          FatherName: profile.FatherName,
+          MotherName: profile.MotherName,
 
-      return {
-        PRG_CODE: profile.PRG_CODE,
-        ProgrameName: profile.ProgrameName,
-        YearOfAdmission: profile.YearOfAdmission,
-        EnrolmentNumber: profile.EnrolmentNumber,
+          ABCIdNumber: profile.ABCIdNumber,
+          Candidature: profile.Candidature,
+          Session: profile.Session,
+          Unit: profile.Unit,
 
-        RollNumber: rollInfo.RollNumber,
+          // ---------------------------------
+          // ROLL INFORMATION
+          // ---------------------------------
+          RollNumber: rollInfo.RollNumber,
 
-        Name: profile.Name,
-        FatherName: profile.FatherName,
-        MotherName: profile.MotherName,
-        ABCIdNumber: profile.ABCIdNumber,
-        Candidature: profile.Candidature,
-        Session: profile.Session,
-        Unit: profile.Unit,
+          // ---------------------------------
+          // MAJOR DISCIPLINES
+          // ---------------------------------
+          Major1: rollInfo.MajorDiscipline1,
+          Major2: rollInfo.MajorDiscipline2,
 
-        Major1: rollInfo.MajorDiscipline1,
-        Major2: rollInfo.MajorDiscipline2,
+          MajorDiscipline1Practical:
+            rollInfo.MajorDiscipline1Practical,
 
-        ...(myobj.PRG === "PRE008" && {
-          Major3: rollInfo.MajorDiscipline3 ?? "NA",
-        }),
+          MajorDiscipline2Practical:
+            rollInfo.MajorDiscipline2Practical,
 
-        Minor: rollInfo.MinorDiscipline,
-      };
-    }).filter((profile) => profile !== null);
+          // ---------------------------------
+          // THIRD MAJOR (B.COM)
+          // ---------------------------------
+          ...(myobj.PRG === "PRE008" && {
+            Major3: rollInfo.MajorDiscipline3 ?? "NA",
 
-    // console.log("Final Data", FinalData);
+            MajorDiscipline3Practical:
+              rollInfo.MajorDiscipline3Practical,
+          }),
 
-    res.send({
+          // ---------------------------------
+          // MINOR DISCIPLINE
+          // ---------------------------------
+          Minor: rollInfo.MinorDiscipline,
+
+          MinorDisciplinePractical:
+            rollInfo.MinorDisciplinePractical,
+        };
+      })
+      .filter((profile) => profile !== null);
+
+      // console.log("FinalData", FinalData)
+
+    // =====================================
+    // 7. SEND RESPONSE
+    // =====================================
+    return res.status(200).send({
       message: "Attendance API is working fine",
       FinalData,
     });
-  };
+
+
+  } catch (error) {
+    console.error("getAttendanceNep Error:", error);
+
+    return res.status(500).send({
+      message: "Error fetching attendance data",
+      error: error.message,
+    });
+
+  } finally {
+    // =====================================
+    // 8. CLOSE MONGODB CONNECTION
+    // =====================================
+    if (client) {
+      await client.close();
+    }
+  }
+};
 
   static getNepMarksheet = async (req, res) => {
     const myobj = req.body;
@@ -6704,6 +6785,39 @@ static updateProfileAndDocuments = async (req, res) => {
     } finally {
       await client.close();
     }
+  }
+
+  static getSticker = async (req, res) => {
+
+    const client = new MongoClient(URL);
+    try {
+      await client.connect();
+      const db = client.db("NepUG");
+      const collection = db.collection("AdmitCard");
+      const stickerData = await collection.find({}).toArray();
+
+      if (!stickerData || stickerData.length === 0) {
+        return res.status(200).json({
+          status: "error",
+          message: "No sticker data found",
+        });
+      }
+
+      return res.status(200).json({
+        status: "success",
+        message: "Sticker data fetched successfully",
+        data: stickerData,
+      });
+    } catch (error) {
+      console.error("getSticker Error:", error);
+      return res.status(500).json({
+        status: "error",
+        message: "Something went wrong while fetching sticker data",
+      });
+    } finally {
+      await client.close();
+    }
+
   }
 
 

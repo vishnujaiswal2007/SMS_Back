@@ -48,6 +48,8 @@ router.post(`/getDiscipline`, userController.getDiscipline)
 router.post(`/getDisciplineDetails`, userController.getDisciplineDetails)
 router.post('/makeTranscript', userController.makeTranscript)
 router.post('/getCbcsPgProfile/:type', userController.getCbscPgProfile)
+router.get('/sticker', userController.getSticker)
+router.post('/getAllDiscipline', userController.getAllDescipline)
 
 
 //Private Routers
