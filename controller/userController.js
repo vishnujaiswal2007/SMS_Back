@@ -901,9 +901,12 @@ class userController {
             continue;
           }
 
+
           const unit = await CodeDB.collection("UNITCODE").findOne({
             Unit_Code: row.uc,
           });
+
+          
 
           if (!unit) {
             row.Reason = "Check Unit";
@@ -1496,6 +1499,7 @@ class userController {
               }),
 
               //Minor Discipline
+
               ...(disciplineMinorDetails?.DISCIPLINE && {
                 MinorDiscipline: disciplineMinorDetails?.DISCIPLINE,
                 ...(disciplineMinorDetails?.Minor1CiaMax != null && {
@@ -1503,12 +1507,12 @@ class userController {
                 }),
                 ...(disciplineMinorDetails?.Minor1PracticalMax != null && {
                   MinorDisciplinePracticalMax:
-                    disciplineMinorDetails?.Minor1PracticalMax,
+                    disciplineMinorDetails?.Minor1PracticleMax,
                 }),
                 ...(disciplineMinorDetails?.Minor1PracticalCreditMax !=
                   null && {
                   MinorDisciplinePracticalCreditMax:
-                    disciplineMinorDetails?.Minor1PracticalCreditMax,
+                    disciplineMinorDetails?.Minor1PracticleCreditMax,
                 }),
                 ...(disciplineMinorDetails?.MinorTotalMax != null && {
                   MinorDisciplineTotalMax:
@@ -1538,14 +1542,14 @@ class userController {
               ...(PracticalMinorDiscipline[0]?.COURSE_NAME != null && {
                 MinorDisciplinePractical:
                   PracticalMinorDiscipline[0]?.COURSE_NAME,
-                ...(disciplineMinorDetails?.Minor1PracticalMax != null && {
+                ...(disciplineMinorDetails?.Minor1PracticleMax != null && {
                   MinorDisciplinePracticalMax:
-                    disciplineMinorDetails?.Minor1PracticalMax,
+                    disciplineMinorDetails?.Minor1PracticleMax,
                 }),
-                ...(disciplineMinorDetails?.Minor1PracticalCreditMax !=
+                ...(disciplineMinorDetails?.Minor1PracticleCreditMax !=
                   null && {
                   MinorDisciplinePracticalCreditMax:
-                    disciplineMinorDetails?.Minor1PracticalCreditMax,
+                    disciplineMinorDetails?.Minor1PracticleCreditMax,
                 }),
               }),
               ...(row?.skil != null && {
@@ -1624,6 +1628,8 @@ class userController {
         resultData.push(rec.Result);
         tsData.push(rec.TS);
       }
+
+      // console.log("Result Data", resultData)
 
       // -----------------------------
       // INSERT INTO 3 COLLECTIONS
