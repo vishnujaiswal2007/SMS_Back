@@ -958,18 +958,18 @@ class userController {
                   MajorDiscipline1CiaMax: disciplineMajor1Details.MajorCiaMax,
                   MajorDiscipline1CiaObtained: "",
                 }),
-                ...(disciplineMajor1Details?.MajorPracticalMax != null && {
-                  MajorDiscipline1PracticalMax:
-                    disciplineMajor1Details.MajorPracticalMax,
-                  MajorDiscipline1PracticalObtained: "",
-                }),
+                // ...(disciplineMajor1Details?.MajorPracticleMax != null && {
+                //   MajorDiscipline1PracticalMax:
+                //     disciplineMajor1Details.MajorPracticleMax,
+                //   MajorDiscipline1PracticalObtained: "",
+                // }),
 
-                ...(disciplineMajor1Details?.MajorPracticalCreditMax !=
-                  null && {
-                  MajorDiscipline1PracticalCreditMax:
-                    disciplineMajor1Details.MajorPracticalCreditMax,
-                  MajorDiscipline1PracticalObtained: "",
-                }),
+                // ...(disciplineMajor1Details?.MajorPracticleCreditMax !=
+                //   null && {
+                //   MajorDiscipline1PracticalCreditMax:
+                //     disciplineMajor1Details.MajorPracticleCreditMax,
+                //   MajorDiscipline1PracticalObtained: "",
+                // }),
                 ...(disciplineMajor1Details?.MajorTotalMax != null && {
                   MajorDiscipline1TotalMax:
                     disciplineMajor1Details.MajorTotalMax,
@@ -1005,17 +1005,17 @@ class userController {
                   MajorDiscipline2CiaMax: disciplineMajor2Details?.MajorCiaMax,
                   MajorDiscipline2CiaObtained: "",
                 }),
-                ...(disciplineMajor2Details?.MajorPracticalMax != null && {
-                  MajorDiscipline2PracticalMax:
-                    disciplineMajor2Details?.MajorPracticalMax,
-                  MajorDiscipline2PracticalObtained: "",
-                }),
-                ...(disciplineMajor2Details?.MajorPracticalCreditMax !=
-                  null && {
-                  MajorDiscipline2PracticalCreditMax:
-                    disciplineMajor2Details?.MajorPracticalCreditMax,
-                  MajorDiscipline2PracticalCreditObtained: "",
-                }),
+                // ...(disciplineMajor2Details?.MajorPracticleMax != null && {
+                //   MajorDiscipline2PracticalMax:
+                //     disciplineMajor2Details?.MajorPracticleMax,
+                //   MajorDiscipline2PracticalObtained: "",
+                // }),
+                // ...(disciplineMajor2Details?.MajorPracticleCreditMax !=
+                //   null && {
+                //   MajorDiscipline2PracticalCreditMax:
+                //     disciplineMajor2Details?.MajorPracticleCreditMax,
+                //   MajorDiscipline2PracticalCreditObtained: "",
+                // }),
                 ...(disciplineMajor2Details?.MajorTotalMax != null && {
                   MajorDiscipline2TotalMax:
                     disciplineMajor2Details?.MajorTotalMax,
@@ -1050,17 +1050,17 @@ class userController {
                   MajorDiscipline3CiaMax: disciplineMajor3Details?.MajorCiaMax,
                   MajorDiscipline3CiaObtained: "",
                 }),
-                ...(disciplineMajor3Details?.MajorPracticalMax != null && {
-                  MajorDiscipline3PracticalMax:
-                    disciplineMajor3Details?.MajorPracticalMax,
-                  MajorDiscipline3PracticalObtained: "",
-                }),
-                ...(disciplineMajor3Details?.MajorPracticalCreditMax !=
-                  null && {
-                  MajorDiscipline3PracticalCreditMax:
-                    disciplineMajor3Details?.MajorPracticalCreditMax,
-                  MajorDiscipline3PracticalCreditObtained: "",
-                }),
+                // ...(disciplineMajor3Details?.MajorPracticleMax != null && {
+                //   MajorDiscipline3PracticleMax:
+                //     disciplineMajor3Details?.MajorPracticleMax,
+                //   MajorDiscipline3PracticleObtained: "",
+                // }),
+                // ...(disciplineMajor3Details?.MajorPracticleCreditMax !=
+                //   null && {
+                //   MajorDiscipline3PracticleCreditMax:
+                //     disciplineMajor3Details?.MajorPracticleCreditMax,
+                //   MajorDiscipline3PracticleCreditObtained: "",
+                // }),
                 ...(disciplineMajor3Details?.MajorTotalMax != null && {
                   MajorDiscipline3TotalMax:
                     disciplineMajor3Details?.MajorTotalMax,
@@ -1109,17 +1109,17 @@ class userController {
                   MinorDisciplineCiaMax: disciplineMinorDetails?.Minor1CiaMax,
                   MinorDisciplineCiaObtained: "",
                 }),
-                ...(disciplineMinorDetails?.Minor1PracticalMax != null && {
-                  MinorDisciplinePracticalMax:
-                    disciplineMinorDetails?.Minor1PracticalMax,
-                  MinorDisciplineCiaObtained: "",
-                }),
-                ...(disciplineMinorDetails?.Minor1PracticalCreditMax !=
-                  null && {
-                  MinorDisciplinePracticalCreditMax:
-                    disciplineMinorDetails?.Minor1PracticalCreditMax,
-                  MinorDisciplinePracticalCreditObtained: "",
-                }),
+                // ...(disciplineMinorDetails?.Minor1PracticleMax != null && {
+                //   MinorDisciplinePracticalMax:
+                //     disciplineMinorDetails?.Minor1PracticleMax,
+                //   MinorDisciplineCiaObtained: "",
+                // }),
+                // ...(disciplineMinorDetails?.Minor1PracticleCreditMax !=
+                //   null && {
+                //   MinorDisciplinePracticalCreditMax:
+                //     disciplineMinorDetails?.Minor1PracticleCreditMax,
+                //   MinorDisciplinePracticalCreditObtained: "",
+                // }),
                 ...(disciplineMinorDetails?.MinorTotalMax != null && {
                   MinorDisciplineTotalMax:
                     disciplineMinorDetails?.MinorTotalMax,
@@ -1137,44 +1137,45 @@ class userController {
             },
 
             //Transcript
-            TS: {
-              PRG_CODE: PRG_CODE,
-              DB_CL: program.DB_CL + "1",
-              Session: myobj.session,
-              EnrolmentNumber: row.en,
-              RollNumber: row.rn,
-              ...(disciplineMajor1?.DISCIPLINE != null && {
-                MajorDiscipline1: disciplineMajor1?.DISCIPLINE,
-              }),
-              ...(paperMajorDiscipline1[0]?.COURSE_NAME != null && {
-                MajorDiscipline1Paper1: paperMajorDiscipline1[0]?.COURSE_NAME,
-              }),
+            // TS: {
+            //   PRG_CODE: PRG_CODE,
+            //   DB_CL: program.DB_CL + "1",
+            //   Session: myobj.session,
+            //   EnrolmentNumber: row.en,
+            //   RollNumber: row.rn,
+            //   ...(disciplineMajor1?.DISCIPLINE != null && {
+            //     MajorDiscipline1: disciplineMajor1?.DISCIPLINE,
+            //   }),
+            //   ...(paperMajorDiscipline1[0]?.COURSE_NAME != null && {
+            //     MajorDiscipline1Paper1: paperMajorDiscipline1[0]?.COURSE_NAME,
+            //   }),
 
-              ...(disciplineMajor2?.DISCIPLINE != null && {
-                MajorDiscipline2: disciplineMajor2?.DISCIPLINE,
-              }),
-              ...(paperMajorDiscipline2[0]?.COURSE_NAME != null && {
-                MajorDiscipline2Paper1: paperMajorDiscipline2[0]?.COURSE_NAME,
-              }),
+            //   ...(disciplineMajor2?.DISCIPLINE != null && {
+            //     MajorDiscipline2: disciplineMajor2?.DISCIPLINE,
+            //   }),
+            //   ...(paperMajorDiscipline2[0]?.COURSE_NAME != null && {
+            //     MajorDiscipline2Paper1: paperMajorDiscipline2[0]?.COURSE_NAME,
+            //   }),
 
-              ...(disciplineMajor3?.DISCIPLINE != null && {
-                MajorDiscipline3: disciplineMajor3?.DISCIPLINE,
-              }),
-              ...(paperMajorDiscipline3[0]?.COURSE_NAME != null && {
-                MajorDiscipline3Paper1: paperMajorDiscipline3[0]?.COURSE_NAME,
-              }),
+            //   ...(disciplineMajor3?.DISCIPLINE != null && {
+            //     MajorDiscipline3: disciplineMajor3?.DISCIPLINE,
+            //   }),
+            //   ...(paperMajorDiscipline3[0]?.COURSE_NAME != null && {
+            //     MajorDiscipline3Paper1: paperMajorDiscipline3[0]?.COURSE_NAME,
+            //   }),
 
-              ...(disciplineMinor?.DISCIPLINE != null && {
-                MinorDiscipline: disciplineMinor?.DISCIPLINE,
-              }),
-              ...(paperMinorDiscipline?.COURSE_NAME != null && {
-                MinorDisciplinePaper: paperMinorDiscipline?.COURSE_NAME,
-              }),
-              ...(row?.skil != null && {
-                Skill: row?.skil,
-              }),
-            },
-          });
+            //   ...(disciplineMinor?.DISCIPLINE != null && {
+            //     MinorDiscipline: disciplineMinor?.DISCIPLINE,
+            //   }),
+            //   ...(paperMinorDiscipline?.COURSE_NAME != null && {
+            //     MinorDisciplinePaper: paperMinorDiscipline?.COURSE_NAME,
+            //   }),
+            //   ...(row?.skil != null && {
+            //     Skill: row?.skil,
+            //   }),
+            // },
+          }
+        );
         }
       } else {
         // -----------------------------
@@ -1341,16 +1342,16 @@ class userController {
                 ...(disciplineMajor1Details?.MajorCiaMax != null && {
                   MajorDiscipline1CiaMax: disciplineMajor1Details.MajorCiaMax,
                 }),
-                ...(disciplineMajor1Details?.MajorPracticalMax != null && {
-                  MajorDiscipline1PracticalMax:
-                    disciplineMajor1Details.MajorPracticalMax,
-                }),
+                // ...(disciplineMajor1Details?.MajorPracticleMax != null && {
+                //   MajorDiscipline1PracticalMax:
+                //     disciplineMajor1Details.MajorPracticleMax,
+                // }),
 
-                ...(disciplineMajor1Details?.MajorPracticalCreditMax !=
-                  null && {
-                  MajorDiscipline1PracticalCreditMax:
-                    disciplineMajor1Details.MajorPracticalCreditMax,
-                }),
+                // ...(disciplineMajor1Details?.MajorPracticleCreditMax !=
+                //   null && {
+                //   MajorDiscipline1PracticalCreditMax:
+                //     disciplineMajor1Details.MajorPracticleCreditMax,
+                // }),
                 ...(disciplineMajor1Details?.MajorTotalMax != null && {
                   MajorDiscipline1TotalMax:
                     disciplineMajor1Details.MajorTotalMax,
@@ -1407,14 +1408,14 @@ class userController {
               ...(PracticalMajorDiscipline1[0]?.COURSE_NAME != null && {
                 MajorDiscipline1Practical:
                   PracticalMajorDiscipline1[0]?.COURSE_NAME,
-                ...(disciplineMajor1Details?.MajorPracticalMax != null && {
+                ...(disciplineMajor1Details?.MajorPracticleMax != null && {
                   MajorDiscipline1PracticalMax:
-                    disciplineMajor1Details?.MajorPracticalMax,
+                    disciplineMajor1Details?.MajorPracticleMax,
                 }),
-                ...(disciplineMajor1Details?.MajorPracticalCreditMax !=
+                ...(disciplineMajor1Details?.MajorPracticleCreditMax !=
                   null && {
                   MajorDiscipline1PracticalCreditMax:
-                    disciplineMajor1Details?.MajorPracticalCreditMax,
+                    disciplineMajor1Details?.MajorPracticleCreditMax,
                 }),
               }),
 
@@ -1424,15 +1425,15 @@ class userController {
                 ...(disciplineMajor2Details?.MajorCiaMax != null && {
                   MajorDiscipline2CiaMax: disciplineMajor2Details?.MajorCiaMax,
                 }),
-                ...(disciplineMajor2Details?.MajorPracticalMax != null && {
-                  MajorDiscipline2PracticalMax:
-                    disciplineMajor2Details?.MajorPracticalMax,
-                }),
-                ...(disciplineMajor2Details?.MajorPracticalCreditMax !=
-                  null && {
-                  MajorDiscipline2PracticalCreditMax:
-                    disciplineMajor2Details?.MajorPracticalCreditMax,
-                }),
+                // ...(disciplineMajor2Details?.MajorPracticalMax != null && {
+                //   MajorDiscipline2PracticalMax:
+                //     disciplineMajor2Details?.MajorPracticalMax,
+                // }),
+                // ...(disciplineMajor2Details?.MajorPracticalCreditMax !=
+                //   null && {
+                //   MajorDiscipline2PracticalCreditMax:
+                //     disciplineMajor2Details?.MajorPracticalCreditMax,
+                // }),
                 ...(disciplineMajor2Details?.MajorTotalMax != null && {
                   MajorDiscipline2TotalMax:
                     disciplineMajor2Details?.MajorTotalMax,
@@ -1487,14 +1488,14 @@ class userController {
               ...(PracticalMajorDiscipline2[0]?.COURSE_NAME != null && {
                 MajorDiscipline2Practical:
                   PracticalMajorDiscipline2[0]?.COURSE_NAME,
-                ...(disciplineMajor2Details?.MajorPracticalMax != null && {
+                ...(disciplineMajor2Details?.MajorPracticleMax != null && {
                   MajorDiscipline2PracticalMax:
-                    disciplineMajor2Details?.MajorPracticalMax,
+                    disciplineMajor2Details?.MajorPracticleMax,
                 }),
-                ...(disciplineMajor2Details?.MajorPracticalCreditMax !=
+                ...(disciplineMajor2Details?.MajorPracticleCreditMax !=
                   null && {
                   MajorDiscipline2PracticalCreditMax:
-                    disciplineMajor2Details?.MajorPracticalCreditMax,
+                    disciplineMajor2Details?.MajorPracticleCreditMax,
                 }),
               }),
 
@@ -1505,15 +1506,15 @@ class userController {
                 ...(disciplineMinorDetails?.Minor1CiaMax != null && {
                   MinorDisciplineCiaMax: disciplineMinorDetails?.Minor1CiaMax,
                 }),
-                ...(disciplineMinorDetails?.Minor1PracticalMax != null && {
-                  MinorDisciplinePracticalMax:
-                    disciplineMinorDetails?.Minor1PracticleMax,
-                }),
-                ...(disciplineMinorDetails?.Minor1PracticalCreditMax !=
-                  null && {
-                  MinorDisciplinePracticalCreditMax:
-                    disciplineMinorDetails?.Minor1PracticleCreditMax,
-                }),
+                // ...(disciplineMinorDetails?.Minor1PracticalMax != null && {
+                //   MinorDisciplinePracticalMax:
+                //     disciplineMinorDetails?.Minor1PracticleMax,
+                // }),
+                // ...(disciplineMinorDetails?.Minor1PracticalCreditMax !=
+                //   null && {
+                //   MinorDisciplinePracticalCreditMax:
+                //     disciplineMinorDetails?.Minor1PracticleCreditMax,
+                // }),
                 ...(disciplineMinorDetails?.MinorTotalMax != null && {
                   MinorDisciplineTotalMax:
                     disciplineMinorDetails?.MinorTotalMax,
@@ -1559,59 +1560,59 @@ class userController {
             },
 
             //Transcript
-            TS: {
-              PRG_CODE: PRG_CODE,
-              DB_CL: program.DB_CL + "1",
-              Session: myobj.session,
-              EnrolmentNumber: row.en,
-              RollNumber: row.rn,
-              ...(disciplineMajor1?.DISCIPLINE != null && {
-                MajorDiscipline1: disciplineMajor1?.DISCIPLINE,
-              }),
-              ...(paperMajorDiscipline1[0]?.COURSE_NAME != null && {
-                MajorDiscipline1Paper1: paperMajorDiscipline1[0]?.COURSE_NAME,
-              }),
-              ...(paperMajorDiscipline1[1]?.COURSE_NAME != null && {
-                MajorDiscipline1Paper2: paperMajorDiscipline1[1]?.COURSE_NAME,
-              }),
-              ...(paperMajorDiscipline1[2]?.COURSE_NAME != null && {
-                MajorDiscipline1Paper3: paperMajorDiscipline1[2]?.COURSE_NAME,
-              }),
-              ...(PracticalMajorDiscipline1[0]?.COURSE_NAME != null && {
-                MajorDiscipline1Practical:
-                  PracticalMajorDiscipline1[0]?.COURSE_NAME,
-              }),
+            // TS: {
+            //   PRG_CODE: PRG_CODE,
+            //   DB_CL: program.DB_CL + "1",
+            //   Session: myobj.session,
+            //   EnrolmentNumber: row.en,
+            //   RollNumber: row.rn,
+            //   ...(disciplineMajor1?.DISCIPLINE != null && {
+            //     MajorDiscipline1: disciplineMajor1?.DISCIPLINE,
+            //   }),
+            //   ...(paperMajorDiscipline1[0]?.COURSE_NAME != null && {
+            //     MajorDiscipline1Paper1: paperMajorDiscipline1[0]?.COURSE_NAME,
+            //   }),
+            //   ...(paperMajorDiscipline1[1]?.COURSE_NAME != null && {
+            //     MajorDiscipline1Paper2: paperMajorDiscipline1[1]?.COURSE_NAME,
+            //   }),
+            //   ...(paperMajorDiscipline1[2]?.COURSE_NAME != null && {
+            //     MajorDiscipline1Paper3: paperMajorDiscipline1[2]?.COURSE_NAME,
+            //   }),
+            //   ...(PracticalMajorDiscipline1[0]?.COURSE_NAME != null && {
+            //     MajorDiscipline1Practical:
+            //       PracticalMajorDiscipline1[0]?.COURSE_NAME,
+            //   }),
 
-              ...(disciplineMajor2?.DISCIPLINE != null && {
-                MajorDiscipline2: disciplineMajor2?.DISCIPLINE,
-              }),
-              ...(paperMajorDiscipline2[0]?.COURSE_NAME != null && {
-                MajorDiscipline2Paper1: paperMajorDiscipline2[0]?.COURSE_NAME,
-              }),
-              ...(paperMajorDiscipline2[1]?.COURSE_NAME != null && {
-                MajorDiscipline2Paper2: paperMajorDiscipline2[1]?.COURSE_NAME,
-              }),
-              ...(paperMajorDiscipline2[2]?.COURSE_NAME != null && {
-                MajorDiscipline2Paper3: paperMajorDiscipline2[2]?.COURSE_NAME,
-              }),
-              ...(PracticalMajorDiscipline2[0]?.COURSE_NAME != null && {
-                MajorDiscipline2Practical:
-                  PracticalMajorDiscipline2[0]?.COURSE_NAME,
-              }),
-              ...(disciplineMinor?.DISCIPLINE != null && {
-                MinorDiscipline: disciplineMinor?.DISCIPLINE,
-              }),
-              ...(paperMinorDiscipline?.COURSE_NAME != null && {
-                MinorDisciplinePaper: paperMinorDiscipline?.COURSE_NAME,
-              }),
-              ...(PracticalMinorDiscipline[0]?.COURSE_NAME != null && {
-                MinorDisciplinePractical:
-                  PracticalMinorDiscipline[0]?.COURSE_NAME,
-              }),
-              ...(row?.skil != null && {
-                Skill: row?.skil,
-              }),
-            },
+            //   ...(disciplineMajor2?.DISCIPLINE != null && {
+            //     MajorDiscipline2: disciplineMajor2?.DISCIPLINE,
+            //   }),
+            //   ...(paperMajorDiscipline2[0]?.COURSE_NAME != null && {
+            //     MajorDiscipline2Paper1: paperMajorDiscipline2[0]?.COURSE_NAME,
+            //   }),
+            //   ...(paperMajorDiscipline2[1]?.COURSE_NAME != null && {
+            //     MajorDiscipline2Paper2: paperMajorDiscipline2[1]?.COURSE_NAME,
+            //   }),
+            //   ...(paperMajorDiscipline2[2]?.COURSE_NAME != null && {
+            //     MajorDiscipline2Paper3: paperMajorDiscipline2[2]?.COURSE_NAME,
+            //   }),
+            //   ...(PracticalMajorDiscipline2[0]?.COURSE_NAME != null && {
+            //     MajorDiscipline2Practical:
+            //       PracticalMajorDiscipline2[0]?.COURSE_NAME,
+            //   }),
+            //   ...(disciplineMinor?.DISCIPLINE != null && {
+            //     MinorDiscipline: disciplineMinor?.DISCIPLINE,
+            //   }),
+            //   ...(paperMinorDiscipline?.COURSE_NAME != null && {
+            //     MinorDisciplinePaper: paperMinorDiscipline?.COURSE_NAME,
+            //   }),
+            //   ...(PracticalMinorDiscipline[0]?.COURSE_NAME != null && {
+            //     MinorDisciplinePractical:
+            //       PracticalMinorDiscipline[0]?.COURSE_NAME,
+            //   }),
+            //   ...(row?.skil != null && {
+            //     Skill: row?.skil,
+            //   }),
+            // },
           });
         }
       }
