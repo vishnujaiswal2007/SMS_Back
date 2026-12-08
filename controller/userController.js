@@ -917,6 +917,8 @@ class userController {
           //Regular or Ex
           const YearCat = row.cat === 1 ? "Regular Candidate" : "Ex-Student";
 
+          // console.log("Year Category", YearCat)
+
           // INSERT CLEAN DATA
           recordsToInsert.push({
             Profile: {
@@ -940,6 +942,7 @@ class userController {
               DateOfModification: "",
               DateofCreation: formattedDate,
               PDF: "PDF",
+              Candidature: "Active",
             },
 
             Result: {
@@ -1134,6 +1137,7 @@ class userController {
               ...(row?.skil != null && {
                 Skill: row?.skil,
               }),
+              PDF: "PDF",
             },
 
             //Transcript
@@ -1649,9 +1653,9 @@ class userController {
         );
       }
 
-      if (tsData.length > 0) {
-        await AdmissionDB.collection(`${program.DB_CL}_TS`).insertMany(tsData);
-      }
+      // if (tsData.length > 0) {
+      //   await AdmissionDB.collection(`${program.DB_CL}_TS`).insertMany(tsData);
+      // }
 
       // -----------------------------
       // HANDLE WRONG PROGRAM ROWS
@@ -5745,125 +5749,248 @@ static updateProfileAndDocuments = async (req, res) => {
 };
 
 
-  // ============================================================
-  // Attendance Sheet API
+
+
+
+
+
+   // ============================================================
+  // Attendance Sheet API NEW
   // ============================================================
 
-  
+
+
+
 static getAttendanceNep = async (req, res) => {
   const myobj = req.body;
 
-  // console.log("Myobje", myobj)
+  // console.log("Data From Front End", myobj)
+  
   let client;
 
   try {
-    // =====================================
-    // 1. MONGODB CONNECTION
-    // =====================================
     client = new MongoClient(URL);
     await client.connect();
 
-    // =====================================
-    // 2. COLLECTION NAMES
-    // =====================================
+    // ============================================
+    // COLLECTION NAMES
+    // ============================================
+
     const profileCollection =
       myobj.sem.toString().slice(0, 3) + "_PROFILE";
 
     const resultCollection = myobj.sem + "_RESULT";
 
-    // =====================================
-    // 3. FETCH PROFILE DATA
-    // =====================================
-    const ProfileData = await client
-      .db("NepUG")
+    const db = client.db("NepUG");
+
+    // ============================================
+    // SELECTED SESSION YEAR
+    // Example: 2025-26 => 2025
+    // ============================================
+
+    const getSessionYear = (value) => {
+      const match = String(value || "").match(/\d{4}/);
+      return match ? Number(match[0]) : null;
+    };
+
+    const selectedSessionYear = getSessionYear(myobj.session);
+
+    // console.log("first", selectedSessionYear)
+
+    if (!selectedSessionYear) {
+      return res.status(200).send({
+        message: "Invalid selected session",
+      });
+    }
+
+    // ============================================
+    // PROFILE DATA
+    // Existing profile query - unchanged
+    // ============================================
+
+    const ProfileData = await db
       .collection(profileCollection)
       .find({
-        // Session: myobj.session,
         PDF: "PDF",
         Candidature: "Active",
         Unit: myobj.unit,
       })
       .toArray();
 
-    // =====================================
-    // 4. FETCH RESULT DATA
-    // =====================================
-    const RollData = await client
-      .db("NepUG")
-      .collection(resultCollection)
-      .find(
-        { Session: myobj.session, PDF: "PDF" },
-        {
-          projection: {
-            _id: 0,
-            EnrolmentNumber: 1,
-            RollNumber: 1,
+      // console.log("Profile", ProfileData.length)
 
-            MajorDiscipline1: 1,
-            MajorDiscipline2: 1,
-            MajorDiscipline3: 1,
+    // ============================================
+    // RESULT DATA
+    // ============================================
 
-            MajorDiscipline1Practical: 1,
-            MajorDiscipline2Practical: 1,
-            MajorDiscipline3Practical: 1,
+    let RollData = [];
 
-            MinorDiscipline: 1,
-            MinorDisciplinePractical: 1,
-          },
+    if (myobj.attendanceType === "Eligible") {
+
+      // --------------------------------------------
+      // ELIGIBLE ATTENDANCE
+      // --------------------------------------------
+
+      // Only final PDF records from selected semester
+      const AllResultData = await db
+        .collection(resultCollection)
+        .find({
+          PDF: "PDF",
+        })
+        .toArray();
+
+      // --------------------------------------------
+      // SELECTED SESSION TAK KE RECORDS
+      // --------------------------------------------
+
+      const PreviousSessionData = AllResultData.filter((result) => {
+        const resultSessionYear = getSessionYear(result.Session);
+
+
+        return (
+          resultSessionYear !== null &&
+          resultSessionYear <= selectedSessionYear
+        );
+      });
+
+
+      // --------------------------------------------
+      // SORT LATEST SESSION FIRST
+      // --------------------------------------------
+
+      PreviousSessionData.sort((a, b) => {
+        return (
+          getSessionYear(b.Session) -
+          getSessionYear(a.Session)
+        );
+      });
+
+      // --------------------------------------------
+      // LATEST RESULT PER ENROLMENT NUMBER
+      // --------------------------------------------
+
+      const latestResultMap = new Map();
+
+      PreviousSessionData.forEach((result) => {
+        if (
+          result.EnrolmentNumber &&
+          !latestResultMap.has(result.EnrolmentNumber)
+        ) {
+          latestResultMap.set(
+            result.EnrolmentNumber,
+            result
+          );
         }
-      )
-      .toArray();
+      });
 
-    // =====================================
-    // 5. CREATE RESULT LOOKUP
-    // =====================================
-    const rollMap = new Map(
-      RollData.map((roll) => [
-        roll.EnrolmentNumber,
-        roll,
-      ])
-    );
+      // --------------------------------------------
+      // ONLY LATEST ELIGIBLE RESULT
+      // --------------------------------------------
 
-    // =====================================
-    // 6. MERGE PROFILE AND RESULT DATA
-    // =====================================
+      RollData = Array.from(latestResultMap.values()).filter(
+        (result) =>
+          result.OverAllResult ===
+          "Eligible for Second Examination (Provisionally Promoted)"
+      );
+
+      // console.log("RollData", RollData.length)
+
+    } else {
+
+      // --------------------------------------------
+      // REGULAR ATTENDANCE
+      // Existing query - unchanged
+      // --------------------------------------------
+
+      RollData = await db
+        .collection(resultCollection)
+        .find(
+          {
+            Session: myobj.session,
+            PDF: "PDF",
+          },
+          {
+            projection: {
+              _id: 0,
+              EnrolmentNumber: 1,
+              RollNumber: 1,
+              MajorDiscipline1: 1,
+              MajorDiscipline2: 1,
+              MajorDiscipline3: 1,
+              MajorDiscipline1Practical: 1,
+              MajorDiscipline2Practical: 1,
+              MajorDiscipline3Practical: 1,
+              MinorDiscipline: 1,
+              MinorDisciplinePractical: 1,
+            },
+          }
+        )
+        .toArray();
+    }
+
+    // ============================================
+    // ROLL MAP
+    // ============================================
+
+    const rollMap = new Map();
+
+    RollData.forEach((roll) => {
+      if (!rollMap.has(roll.EnrolmentNumber)) {
+        rollMap.set(roll.EnrolmentNumber, roll);
+      }
+    });
+
+    // ============================================
+    // FINAL DATA
+    // ============================================
+
     const FinalData = ProfileData
       .map((profile) => {
+
         const rollInfo = rollMap.get(
           profile.EnrolmentNumber
         );
 
-        // Result record not found
-        if (!rollInfo) {
-          return null;
+        if (!rollInfo) return null;
+
+        // ----------------------------------------
+        // 7 YEARS COURSE COMPLETION PERIOD
+        // ----------------------------------------
+
+        if (myobj.attendanceType === "Eligible") {
+
+          const admissionYear = getSessionYear(
+            profile.YearOfAdmission
+          );
+
+          if (admissionYear === null) return null;
+
+          // Admission year is counted as year 1.
+          // Example: Admission 2020
+          // Valid years: 2020 to 2026
+
+          const lastAllowedYear = admissionYear + 6;
+
+          if (selectedSessionYear > lastAllowedYear) {
+            return null;
+          }
         }
 
         return {
-          // ---------------------------------
-          // PROFILE INFORMATION
-          // ---------------------------------
           PRG_CODE: profile.PRG_CODE,
           ProgrameName: profile.ProgrameName,
           YearOfAdmission: profile.YearOfAdmission,
           EnrolmentNumber: profile.EnrolmentNumber,
-
           Name: profile.Name,
           FatherName: profile.FatherName,
           MotherName: profile.MotherName,
-
           ABCIdNumber: profile.ABCIdNumber,
           Candidature: profile.Candidature,
           Session: profile.Session,
           Unit: profile.Unit,
 
-          // ---------------------------------
-          // ROLL INFORMATION
-          // ---------------------------------
           RollNumber: rollInfo.RollNumber,
 
-          // ---------------------------------
-          // MAJOR DISCIPLINES
-          // ---------------------------------
           Major1: rollInfo.MajorDiscipline1,
           Major2: rollInfo.MajorDiscipline2,
 
@@ -5873,9 +6000,6 @@ static getAttendanceNep = async (req, res) => {
           MajorDiscipline2Practical:
             rollInfo.MajorDiscipline2Practical,
 
-          // ---------------------------------
-          // THIRD MAJOR (B.COM)
-          // ---------------------------------
           ...(myobj.PRG === "PRE008" && {
             Major3: rollInfo.MajorDiscipline3 ?? "NA",
 
@@ -5883,29 +6007,41 @@ static getAttendanceNep = async (req, res) => {
               rollInfo.MajorDiscipline3Practical,
           }),
 
-          // ---------------------------------
-          // MINOR DISCIPLINE
-          // ---------------------------------
           Minor: rollInfo.MinorDiscipline,
 
           MinorDisciplinePractical:
             rollInfo.MinorDisciplinePractical,
+
+          // --------------------------------------
+          // ELIGIBLE RESULT DETAILS
+          // --------------------------------------
+
+          ...(myobj.attendanceType === "Eligible" && {
+            ResultSession: rollInfo.Session,
+            OverAllResult: rollInfo.OverAllResult,
+
+            Major1Status: rollInfo.Major1Status,
+            Major2Status: rollInfo.Major2Status,
+            Major3Status: rollInfo.Major3Status,
+            MinorStatus: rollInfo.MinorStatus,
+          }),
         };
       })
       .filter((profile) => profile !== null);
 
-      // console.log("FinalData", FinalData)
+      // console.log("Final Data", FinalData.length)
 
-    // =====================================
-    // 7. SEND RESPONSE
-    // =====================================
+    // ============================================
+    // RESPONSE
+    // ============================================
+
     return res.status(200).send({
       message: "Attendance API is working fine",
       FinalData,
     });
 
-
   } catch (error) {
+
     console.error("getAttendanceNep Error:", error);
 
     return res.status(500).send({
@@ -5914,14 +6050,204 @@ static getAttendanceNep = async (req, res) => {
     });
 
   } finally {
-    // =====================================
-    // 8. CLOSE MONGODB CONNECTION
-    // =====================================
-    if (client) {
-      await client.close();
-    }
+
+    if (client) await client.close();
+
   }
 };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+//   // ============================================================
+//   // Attendance Sheet API
+//   // ============================================================
+
+  
+// static getAttendanceNep = async (req, res) => {
+//   const myobj = req.body;
+
+//   // console.log("Myobje", myobj)
+//   let client;
+
+//   try {
+//     // =====================================
+//     // 1. MONGODB CONNECTION
+//     // =====================================
+//     client = new MongoClient(URL);
+//     await client.connect();
+
+//     // =====================================
+//     // 2. COLLECTION NAMES
+//     // =====================================
+//     const profileCollection =
+//       myobj.sem.toString().slice(0, 3) + "_PROFILE";
+
+//     const resultCollection = myobj.sem + "_RESULT";
+
+//     // =====================================
+//     // 3. FETCH PROFILE DATA
+//     // =====================================
+//     const ProfileData = await client
+//       .db("NepUG")
+//       .collection(profileCollection)
+//       .find({
+//         // Session: myobj.session,
+//         PDF: "PDF",
+//         Candidature: "Active",
+//         Unit: myobj.unit,
+//       })
+//       .toArray();
+
+//     // =====================================
+//     // 4. FETCH RESULT DATA
+//     // =====================================
+//     const RollData = await client
+//       .db("NepUG")
+//       .collection(resultCollection)
+//       .find(
+//         { Session: myobj.session, PDF: "PDF" },
+//         {
+//           projection: {
+//             _id: 0,
+//             EnrolmentNumber: 1,
+//             RollNumber: 1,
+
+//             MajorDiscipline1: 1,
+//             MajorDiscipline2: 1,
+//             MajorDiscipline3: 1,
+
+//             MajorDiscipline1Practical: 1,
+//             MajorDiscipline2Practical: 1,
+//             MajorDiscipline3Practical: 1,
+
+//             MinorDiscipline: 1,
+//             MinorDisciplinePractical: 1,
+//           },
+//         }
+//       )
+//       .toArray();
+
+//     // =====================================
+//     // 5. CREATE RESULT LOOKUP
+//     // =====================================
+//     const rollMap = new Map(
+//       RollData.map((roll) => [
+//         roll.EnrolmentNumber,
+//         roll,
+//       ])
+//     );
+
+//     // =====================================
+//     // 6. MERGE PROFILE AND RESULT DATA
+//     // =====================================
+//     const FinalData = ProfileData
+//       .map((profile) => {
+//         const rollInfo = rollMap.get(
+//           profile.EnrolmentNumber
+//         );
+
+//         // Result record not found
+//         if (!rollInfo) {
+//           return null;
+//         }
+
+//         return {
+//           // ---------------------------------
+//           // PROFILE INFORMATION
+//           // ---------------------------------
+//           PRG_CODE: profile.PRG_CODE,
+//           ProgrameName: profile.ProgrameName,
+//           YearOfAdmission: profile.YearOfAdmission,
+//           EnrolmentNumber: profile.EnrolmentNumber,
+
+//           Name: profile.Name,
+//           FatherName: profile.FatherName,
+//           MotherName: profile.MotherName,
+
+//           ABCIdNumber: profile.ABCIdNumber,
+//           Candidature: profile.Candidature,
+//           Session: profile.Session,
+//           Unit: profile.Unit,
+
+//           // ---------------------------------
+//           // ROLL INFORMATION
+//           // ---------------------------------
+//           RollNumber: rollInfo.RollNumber,
+
+//           // ---------------------------------
+//           // MAJOR DISCIPLINES
+//           // ---------------------------------
+//           Major1: rollInfo.MajorDiscipline1,
+//           Major2: rollInfo.MajorDiscipline2,
+
+//           MajorDiscipline1Practical:
+//             rollInfo.MajorDiscipline1Practical,
+
+//           MajorDiscipline2Practical:
+//             rollInfo.MajorDiscipline2Practical,
+
+//           // ---------------------------------
+//           // THIRD MAJOR (B.COM)
+//           // ---------------------------------
+//           ...(myobj.PRG === "PRE008" && {
+//             Major3: rollInfo.MajorDiscipline3 ?? "NA",
+
+//             MajorDiscipline3Practical:
+//               rollInfo.MajorDiscipline3Practical,
+//           }),
+
+//           // ---------------------------------
+//           // MINOR DISCIPLINE
+//           // ---------------------------------
+//           Minor: rollInfo.MinorDiscipline,
+
+//           MinorDisciplinePractical:
+//             rollInfo.MinorDisciplinePractical,
+//         };
+//       })
+//       .filter((profile) => profile !== null);
+
+//       // console.log("FinalData", FinalData)
+
+//     // =====================================
+//     // 7. SEND RESPONSE
+//     // =====================================
+//     return res.status(200).send({
+//       message: "Attendance API is working fine",
+//       FinalData,
+//     });
+
+
+//   } catch (error) {
+//     console.error("getAttendanceNep Error:", error);
+
+//     return res.status(500).send({
+//       message: "Error fetching attendance data",
+//       error: error.message,
+//     });
+
+//   } finally {
+//     // =====================================
+//     // 8. CLOSE MONGODB CONNECTION
+//     // =====================================
+//     if (client) {
+//       await client.close();
+//     }
+//   }
+// };
 
   static getNepMarksheet = async (req, res) => {
     const myobj = req.body;
