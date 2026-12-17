@@ -764,6 +764,10 @@ class userController {
     }
   };
 
+  //===========================================
+  //========NEP UG ADMISSION======================
+  //===========================================
+
   static AdmissionNepUG = async (req, res) => {
     const myobj = req.body;
     let client;
@@ -901,12 +905,9 @@ class userController {
             continue;
           }
 
-
           const unit = await CodeDB.collection("UNITCODE").findOne({
             Unit_Code: row.uc,
           });
-
-          
 
           if (!unit) {
             row.Reason = "Check Unit";
@@ -929,7 +930,7 @@ class userController {
               CuetRollNumber: row.trn,
               ProgrameName: program.Full_Form,
               Unit: unit ? unit.Unit_Name : null,
-              EnrolmentNumber: row.en,
+              EnrolmentNumber: row.en.toString(),
               Name: row.nm,
               FatherName: row.gn,
               MotherName: row.mn,
@@ -948,7 +949,7 @@ class userController {
             Result: {
               PRG_CODE: PRG_CODE,
               Session: myobj.session,
-              EnrolmentNumber: row.en,
+              EnrolmentNumber: row.en.toString(),
               RollNumber: row.rn,
               YearCategory: YearCat,
               //Discipline 1
@@ -1178,8 +1179,7 @@ class userController {
             //     Skill: row?.skil,
             //   }),
             // },
-          }
-        );
+          });
         }
       } else {
         // -----------------------------
@@ -1213,7 +1213,7 @@ class userController {
             .collection("DiciplineDetails")
             .findOne({ DISCIPLINE: disciplineMinor?.DISCIPLINE });
 
-            // console.log("Details", disciplineMinorDetails)
+          // console.log("Details", disciplineMinorDetails)
 
           //-------------
           //Major and Minor Papers of Major Minor Discipline
@@ -1315,7 +1315,7 @@ class userController {
               CuetRollNumber: row.trn,
               ProgrameName: program.Full_Form,
               Unit: unit ? unit.Unit_Name : null,
-              EnrolmentNumber: row.en,
+              EnrolmentNumber: row.en.toString(),
               Name: row.nm,
               FatherName: row.gn,
               MotherName: row.mn,
@@ -1334,7 +1334,7 @@ class userController {
             Result: {
               PRG_CODE: PRG_CODE,
               Session: myobj.session,
-              EnrolmentNumber: row.en,
+              EnrolmentNumber: row.en.toString(),
               RollNumber: row.rn,
               YearCategory: YearCat,
 
@@ -1672,7 +1672,7 @@ class userController {
 
         res.setHeader(
           "Content-Disposition",
-          "attachment; filename=wrong_Data_codes.xlsx",
+          "attachment; filename=Report.xlsx",
         );
         res.setHeader(
           "Content-Type",
@@ -1703,6 +1703,10 @@ class userController {
       await client.close();
     }
   };
+
+  //=========================================
+  //========UNIT CODES======================
+  //=========================================
 
   static getUnit = async (req, res) => {
     const client = new MongoClient(URL);
@@ -5175,225 +5179,211 @@ class userController {
   // Update Profile And Documents
   // ============================================================
 
-  
-static updateProfileAndDocuments = async (req, res) => {
-  // ==========================================================
-  // BASIC DATE / TIME
-  // ==========================================================
+  static updateProfileAndDocuments = async (req, res) => {
+    // ==========================================================
+    // BASIC DATE / TIME
+    // ==========================================================
 
-  const date = new Date();
+    const date = new Date();
 
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const year = date.getFullYear();
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const year = date.getFullYear();
 
-  const documentDate = `${day}_${month}_${year}`;
-  const createdDate = `${day}/${month}/${year}`;
+    const documentDate = `${day}_${month}_${year}`;
+    const createdDate = `${day}/${month}/${year}`;
 
-  const timeStamp =
-    `${date.getHours()}_` +
-    `${date.getMinutes()}_` +
-    `${date.getSeconds()}_` +
-    `${date.getMilliseconds()}`;
+    const timeStamp =
+      `${date.getHours()}_` +
+      `${date.getMinutes()}_` +
+      `${date.getSeconds()}_` +
+      `${date.getMilliseconds()}`;
 
-  // ==========================================================
-  // TYPE
-  // ==========================================================
+    // ==========================================================
+    // TYPE
+    // ==========================================================
 
-  const type = req.params.type;
+    const type = req.params.type;
 
-  // ==========================================================
-  // DATABASE CONFIGURATION
-  // ==========================================================
+    // ==========================================================
+    // DATABASE CONFIGURATION
+    // ==========================================================
 
-  const databaseMap = {
-    SST: {
-      database: "SST",
-      collection: "Profile",
-    },
+    const databaseMap = {
+      SST: {
+        database: "SST",
+        collection: "Profile",
+      },
 
-    MSC: {
-      database: "MSC",
-      collection: "Profile",
-    },
+      MSC: {
+        database: "MSC",
+        collection: "Profile",
+      },
 
-    PRO: {
-      database: "PRO",
-      collection: "Profile",
-    },
+      PRO: {
+        database: "PRO",
+        collection: "Profile",
+      },
 
-    "Bachelor of Arts": {
-      database: "NepUG",
-      collectionCode: "PRE006",
-    },
+      "Bachelor of Arts": {
+        database: "NepUG",
+        collectionCode: "PRE006",
+      },
 
-    "Bachelor of Science": {
-      database: "NepUG",
-      collectionCode: "PRE007",
-    },
+      "Bachelor of Science": {
+        database: "NepUG",
+        collectionCode: "PRE007",
+      },
 
-    "Bachelor of Commerce": {
-      database: "NepUG",
-      collectionCode: "PRE008",
-    },
-  };
+      "Bachelor of Commerce": {
+        database: "NepUG",
+        collectionCode: "PRE008",
+      },
+    };
 
-  const dbConfig = databaseMap[type];
+    const dbConfig = databaseMap[type];
 
-  if (!dbConfig) {
-    return res.status(200).send({
-      status: "failed",
-      message: "Invalid profile type.",
-    });
-  }
-
-  try {
-    // ========================================================
-    // READ FORM DATA
-    // ========================================================
-
-    const candidate = JSON.parse(req.body.candidate);
-
-    const originalCandidate = JSON.parse(
-      req.body.originalCandidate || "{}"
-    );
-
-    const documentInfo = JSON.parse(
-      req.body.documentInfo || "[]"
-    );
-
-    // ========================================================
-    // BASIC VALIDATION
-    // ========================================================
-
-    if (!candidate.EnrolmentNumber) {
+    if (!dbConfig) {
       return res.status(200).send({
         status: "failed",
-        message: "EnrolmentNumber is required.",
+        message: "Invalid profile type.",
       });
     }
-
-    // ========================================================
-    // COLLECTION SELECTION
-    // ========================================================
-
-    let collectionName = dbConfig.collection;
-
-    if (dbConfig.collectionCode) {
-      const labelMap = {
-        PRE006: "BAN_PROFILE",
-        PRE007: "BSN_PROFILE",
-        PRE008: "BCN_PROFILE",
-      };
-
-      collectionName = labelMap[candidate.PRG_CODE];
-
-      if (
-        !collectionName ||
-        candidate.PRG_CODE !== dbConfig.collectionCode
-      ) {
-        return res.status(200).send({
-          status: "failed",
-          message:
-            "PRG_CODE does not match the selected profile type.",
-        });
-      }
-    }
-
-    // ========================================================
-    // BASIC IDENTIFICATION
-    // ========================================================
-
-    const enrolmentNumber = String(
-      candidate.EnrolmentNumber
-    ).toUpperCase();
-
-    const yearOfAdmission = String(
-      candidate.YearOfAdmission || ""
-    );
-
-    // ========================================================
-    // FILE ARRAYS
-    // ========================================================
-
-    const photoFile = req.files?.photo?.[0] || null;
-
-    const supportingFiles =
-      req.files?.supportingDocuments || [];
-
-    // ========================================================
-    // DOCUMENT INFO VALIDATION
-    // ========================================================
-
-    if (!Array.isArray(documentInfo)) {
-      return res.status(200).send({
-        status: "failed",
-        message: "Invalid document information.",
-      });
-    }
-
-    if (documentInfo.length !== supportingFiles.length) {
-      return res.status(400).send({
-        status: "failed",
-        message:
-          "Supporting document information does not match uploaded files.",
-      });
-    }
-
-    // ========================================================
-    // MONGODB CONNECTION
-    // ========================================================
-
-    const client = new MongoClient(URL);
 
     try {
-      await client.connect();
+      // ========================================================
+      // READ FORM DATA
+      // ========================================================
 
-      // ======================================================
-      // SELECT DATABASE AND COLLECTION
-      // ======================================================
+      const candidate = JSON.parse(req.body.candidate);
 
-      const database = client.db(dbConfig.database);
+      const originalCandidate = JSON.parse(req.body.originalCandidate || "{}");
 
-      const collection = database.collection(collectionName);
+      const documentInfo = JSON.parse(req.body.documentInfo || "[]");
 
-      // ======================================================
-      // GET OLD ACTIVE PROFILE
-      // ======================================================
+      // ========================================================
+      // BASIC VALIDATION
+      // ========================================================
 
-      const oldCandidate = await collection.findOne({
-        EnrolmentNumber: candidate.EnrolmentNumber,
-        PDF: "PDF",
-      });
-
-      // ======================================================
-      // OLD PROFILE NOT FOUND
-      // ======================================================
-
-      if (!oldCandidate) {
+      if (!candidate.EnrolmentNumber) {
         return res.status(200).send({
           status: "failed",
-          message: "Active profile record not found.",
+          message: "EnrolmentNumber is required.",
         });
       }
 
-      // ======================================================
-      // CREATE NEW PROFILE FROM OLD PROFILE
-      // PRESERVE OLD DATA AND APPLY NEW CHANGES
-      // ======================================================
+      // ========================================================
+      // COLLECTION SELECTION
+      // ========================================================
 
-      const newCandidate = {
-        ...oldCandidate,
-        ...candidate,
-      };
+      let collectionName = dbConfig.collection;
 
-      // ======================================================
-      // REMOVE OLD MONGODB ID
-      // ======================================================
+      if (dbConfig.collectionCode) {
+        const labelMap = {
+          PRE006: "BAN_PROFILE",
+          PRE007: "BSN_PROFILE",
+          PRE008: "BCN_PROFILE",
+        };
 
-      delete newCandidate._id;
+        collectionName = labelMap[candidate.PRG_CODE];
 
-       // ======================================================
+        if (!collectionName || candidate.PRG_CODE !== dbConfig.collectionCode) {
+          return res.status(200).send({
+            status: "failed",
+            message: "PRG_CODE does not match the selected profile type.",
+          });
+        }
+      }
+
+      // ========================================================
+      // BASIC IDENTIFICATION
+      // ========================================================
+
+      const enrolmentNumber = String(candidate.EnrolmentNumber).toUpperCase();
+
+      const yearOfAdmission = String(candidate.YearOfAdmission || "");
+
+      // ========================================================
+      // FILE ARRAYS
+      // ========================================================
+
+      const photoFile = req.files?.photo?.[0] || null;
+
+      const supportingFiles = req.files?.supportingDocuments || [];
+
+      // ========================================================
+      // DOCUMENT INFO VALIDATION
+      // ========================================================
+
+      if (!Array.isArray(documentInfo)) {
+        return res.status(200).send({
+          status: "failed",
+          message: "Invalid document information.",
+        });
+      }
+
+      if (documentInfo.length !== supportingFiles.length) {
+        return res.status(400).send({
+          status: "failed",
+          message:
+            "Supporting document information does not match uploaded files.",
+        });
+      }
+
+      // ========================================================
+      // MONGODB CONNECTION
+      // ========================================================
+
+      const client = new MongoClient(URL);
+
+      try {
+        await client.connect();
+
+        // ======================================================
+        // SELECT DATABASE AND COLLECTION
+        // ======================================================
+
+        const database = client.db(dbConfig.database);
+
+        const collection = database.collection(collectionName);
+
+        // ======================================================
+        // GET OLD ACTIVE PROFILE
+        // ======================================================
+
+        const oldCandidate = await collection.findOne({
+          EnrolmentNumber: candidate.EnrolmentNumber,
+          PDF: "PDF",
+        });
+
+        // ======================================================
+        // OLD PROFILE NOT FOUND
+        // ======================================================
+
+        if (!oldCandidate) {
+          return res.status(200).send({
+            status: "failed",
+            message: "Active profile record not found.",
+          });
+        }
+
+        // ======================================================
+        // CREATE NEW PROFILE FROM OLD PROFILE
+        // PRESERVE OLD DATA AND APPLY NEW CHANGES
+        // ======================================================
+
+        const newCandidate = {
+          ...oldCandidate,
+          ...candidate,
+        };
+
+        // ======================================================
+        // REMOVE OLD MONGODB ID
+        // ======================================================
+
+        delete newCandidate._id;
+
+        // ======================================================
         // PRESERVE OLD SUPPORTING DOCUMENTS
         // ======================================================
 
@@ -5405,7 +5395,7 @@ static updateProfileAndDocuments = async (req, res) => {
           }));
         }
 
-           // ======================================================
+        // ======================================================
         // PRESERVE OLD PHOTO SUPPORTING DOCUMENT
         // ======================================================
 
@@ -5417,7 +5407,7 @@ static updateProfileAndDocuments = async (req, res) => {
 
         let candidatureDocument = oldCandidate.CandidatureDocument;
 
-          // ======================================================
+        // ======================================================
         // CANDIDATURE ACTIVE
         //
         // If candidature becomes Active,
@@ -5430,7 +5420,7 @@ static updateProfileAndDocuments = async (req, res) => {
           delete newCandidate.CandidatureDocument;
         }
 
-          // ======================================================
+        // ======================================================
         // SAVE NEW PHOTO
         // ======================================================
 
@@ -5646,8 +5636,6 @@ static updateProfileAndDocuments = async (req, res) => {
           });
         }
 
-
-
         // ======================================================
         // UPDATE PHOTO SUPPORTING DOCUMENT
         // ======================================================
@@ -5714,278 +5702,305 @@ static updateProfileAndDocuments = async (req, res) => {
 
         await collection.insertOne(newCandidate);
 
-      // ======================================================
-      // SUCCESS
-      // ======================================================
+        // ======================================================
+        // SUCCESS
+        // ======================================================
 
-      return res.send({
-        status: "success",
-        message:
-          "Profile data prepared successfully.",
+        return res.send({
+          status: "success",
+          message: "Profile data prepared successfully.",
+        });
+      } finally {
+        // ======================================================
+        // CLOSE MONGODB CONNECTION
+        // ======================================================
+
+        await client.close();
+      }
+    } catch (error) {
+      // ========================================================
+      // ERROR HANDLING
+      // ========================================================
+
+      console.error("updateProfileAndDocuments error:", error);
+
+      return res.status(500).send({
+        status: "failed",
+        message: error.message || "Internal Server Error",
       });
-    } finally {
-      // ======================================================
-      // CLOSE MONGODB CONNECTION
-      // ======================================================
-
-      await client.close();
     }
-  } catch (error) {
-    // ========================================================
-    // ERROR HANDLING
-    // ========================================================
+  };
 
-    console.error(
-      "updateProfileAndDocuments error:",
-      error
-    );
-
-    return res.status(500).send({
-      status: "failed",
-      message:
-        error.message || "Internal Server Error",
-    });
-  }
-};
-
-
-
-
-
-
-
-   // ============================================================
+  // ============================================================
   // Attendance Sheet API NEW
   // ============================================================
 
+  static getAttendanceNep = async (req, res) => {
+    const myobj = req.body;
 
+    let client;
 
+    try {
+      client = new MongoClient(URL);
+      await client.connect();
 
-static getAttendanceNep = async (req, res) => {
-  const myobj = req.body;
+      // ============================================
+      // COLLECTION NAMES
+      // ============================================
 
-  // console.log("Data From Front End", myobj)
-  
-  let client;
+      const profileCollection = myobj.sem.toString().slice(0, 3) + "_PROFILE";
 
-  try {
-    client = new MongoClient(URL);
-    await client.connect();
+      const resultCollection = myobj.sem + "_RESULT";
 
-    // ============================================
-    // COLLECTION NAMES
-    // ============================================
+      const db = client.db("NepUG");
 
-    const profileCollection =
-      myobj.sem.toString().slice(0, 3) + "_PROFILE";
+      // ============================================
+      // SELECTED SESSION YEAR
+      // Example: 2025-26 => 2025
+      // ============================================
 
-    const resultCollection = myobj.sem + "_RESULT";
+      const getSessionYear = (value) => {
+        const match = String(value || "").match(/\d{4}/);
+        return match ? Number(match[0]) : null;
+      };
 
-    const db = client.db("NepUG");
+      const selectedSessionYear = getSessionYear(myobj.session);
 
-    // ============================================
-    // SELECTED SESSION YEAR
-    // Example: 2025-26 => 2025
-    // ============================================
+      if (selectedSessionYear === null) {
+        return res.status(200).send({
+          message: "Invalid selected session",
+        });
+      }
 
-    const getSessionYear = (value) => {
-      const match = String(value || "").match(/\d{4}/);
-      return match ? Number(match[0]) : null;
-    };
+      // ============================================
+      // RESULT PROJECTION
+      // ============================================
 
-    const selectedSessionYear = getSessionYear(myobj.session);
+      const resultProjection = {
+        _id: 0,
+        EnrolmentNumber: 1,
+        Session: 1,
+        YearCategory: 1,
+        RollNumber: 1,
 
-    // console.log("first", selectedSessionYear)
+        MajorDiscipline1: 1,
+        MajorDiscipline2: 1,
+        MajorDiscipline3: 1,
 
-    if (!selectedSessionYear) {
-      return res.status(200).send({
-        message: "Invalid selected session",
-      });
-    }
+        MajorDiscipline1Practical: 1,
+        MajorDiscipline2Practical: 1,
+        MajorDiscipline3Practical: 1,
 
-    // ============================================
-    // PROFILE DATA
-    // Existing profile query - unchanged
-    // ============================================
+        MinorDiscipline: 1,
+        MinorDisciplinePractical: 1,
 
-    const ProfileData = await db
-      .collection(profileCollection)
-      .find({
-        PDF: "PDF",
-        Candidature: "Active",
-        Unit: myobj.unit,
-      })
-      .toArray();
+        // Eligible Result Details
+        OverAllResult: 1,
+        Major1Status: 1,
+        Major2Status: 1,
+        Major3Status: 1,
+        MinorStatus: 1,
+      };
 
-      // console.log("Profile", ProfileData.length)
+      // ============================================
+      // PROFILE DATA
+      // ============================================
 
-    // ============================================
-    // RESULT DATA
-    // ============================================
-
-    let RollData = [];
-
-    if (myobj.attendanceType === "Eligible") {
-
-      // --------------------------------------------
-      // ELIGIBLE ATTENDANCE
-      // --------------------------------------------
-
-      // Only final PDF records from selected semester
-      const AllResultData = await db
-        .collection(resultCollection)
+      const ProfileData = await db
+        .collection(profileCollection)
         .find({
           PDF: "PDF",
+          Candidature: "Active",
+          Unit: myobj.unit,
         })
         .toArray();
 
-      // --------------------------------------------
-      // SELECTED SESSION TAK KE RECORDS
-      // --------------------------------------------
+      // ============================================
+      // RESULT DATA
+      // ============================================
 
-      const PreviousSessionData = AllResultData.filter((result) => {
-        const resultSessionYear = getSessionYear(result.Session);
+      let RollData = [];
 
+      // ============================================
+      // ATTENDANCE TYPE: ELIGIBLE
+      // ============================================
 
-        return (
-          resultSessionYear !== null &&
-          resultSessionYear <= selectedSessionYear
-        );
-      });
+      if (myobj.attendanceType === "Eligible") {
+        // --------------------------------------------
+        // ONLY FINAL PDF RECORDS
+        // --------------------------------------------
 
+        const AllResultData = await db
+          .collection(resultCollection)
+          .find(
+            {
+              PDF: "PDF",
+            },
+            {
+              projection: resultProjection,
+            },
+          )
+          .toArray();
 
-      // --------------------------------------------
-      // SORT LATEST SESSION FIRST
-      // --------------------------------------------
+        // --------------------------------------------
+        // SELECTED SESSION TAK KE RECORDS
+        // --------------------------------------------
 
-      PreviousSessionData.sort((a, b) => {
-        return (
-          getSessionYear(b.Session) -
-          getSessionYear(a.Session)
-        );
-      });
+        const PreviousSessionData = AllResultData.filter((result) => {
+          const resultSessionYear = getSessionYear(result.Session);
 
-      // --------------------------------------------
-      // LATEST RESULT PER ENROLMENT NUMBER
-      // --------------------------------------------
-
-      const latestResultMap = new Map();
-
-      PreviousSessionData.forEach((result) => {
-        if (
-          result.EnrolmentNumber &&
-          !latestResultMap.has(result.EnrolmentNumber)
-        ) {
-          latestResultMap.set(
-            result.EnrolmentNumber,
-            result
+          return (
+            resultSessionYear !== null &&
+            resultSessionYear <= selectedSessionYear
           );
+        });
+
+        // --------------------------------------------
+        // SORT LATEST SESSION FIRST
+        // --------------------------------------------
+
+        PreviousSessionData.sort((a, b) => {
+          return getSessionYear(b.Session) - getSessionYear(a.Session);
+        });
+
+        // --------------------------------------------
+        // LATEST RESULT PER ENROLMENT NUMBER
+        // --------------------------------------------
+
+        const latestResultMap = new Map();
+
+        PreviousSessionData.forEach((result) => {
+          if (
+            result.EnrolmentNumber &&
+            !latestResultMap.has(result.EnrolmentNumber)
+          ) {
+            latestResultMap.set(result.EnrolmentNumber, result);
+          }
+        });
+
+        // --------------------------------------------
+        // ONLY LATEST ELIGIBLE RESULT
+        // --------------------------------------------
+
+        RollData = Array.from(latestResultMap.values()).filter(
+          (result) =>
+            result.OverAllResult ===
+            "Eligible for Second Examination (Provisionally Promoted)",
+        );
+      }
+
+      // ============================================
+      // ATTENDANCE TYPE: EX-STUDENT
+      // ============================================
+      else if (myobj.attendanceType === "Ex-Student") {
+        RollData = await db
+          .collection(resultCollection)
+          .find(
+            {
+              Session: myobj.session,
+              YearCategory: "Ex-Student",
+              PDF: "PDF",
+            },
+            {
+              projection: resultProjection,
+            },
+          )
+          .toArray();
+      }
+
+      // ============================================
+      // ATTENDANCE TYPE: REGULAR
+      // ============================================
+      else {
+        RollData = await db
+          .collection(resultCollection)
+          .find(
+            {
+              Session: myobj.session,
+              YearCategory: "Regular Candidate",
+              PDF: "PDF",
+            },
+            {
+              projection: resultProjection,
+            },
+          )
+          .toArray();
+      }
+
+      // ============================================
+      // RESULT CONFIRMATION
+      // ============================================
+
+      // console.log("----------------------------------");
+      // console.log("Attendance Type:", myobj.attendanceType);
+      // console.log("Selected Session:", myobj.session);
+      // console.log("Selected Session Year:", selectedSessionYear);
+      // console.log("Profile Records:", ProfileData.length);
+      // console.log("Result Records:", RollData.length);
+      // console.log("----------------------------------");
+
+      // ============================================
+      // ROLL MAP
+      // ENROLMENT NUMBER AS UNIQUE KEY
+      // ============================================
+
+      const rollMap = new Map();
+
+      RollData.forEach((roll) => {
+        if (roll.EnrolmentNumber && !rollMap.has(roll.EnrolmentNumber)) {
+          rollMap.set(roll.EnrolmentNumber, roll);
         }
       });
 
-      // --------------------------------------------
-      // ONLY LATEST ELIGIBLE RESULT
-      // --------------------------------------------
+      // ============================================
+      // FINAL DATA
+      // ============================================
 
-      RollData = Array.from(latestResultMap.values()).filter(
-        (result) =>
-          result.OverAllResult ===
-          "Eligible for Second Examination (Provisionally Promoted)"
-      );
+      const FinalData = ProfileData.map((profile) => {
+        // --------------------------------------------
+        // MATCH RESULT WITH PROFILE
+        // --------------------------------------------
 
-      // console.log("RollData", RollData.length)
-
-    } else {
-
-      // --------------------------------------------
-      // REGULAR ATTENDANCE
-      // Existing query - unchanged
-      // --------------------------------------------
-
-      RollData = await db
-        .collection(resultCollection)
-        .find(
-          {
-            Session: myobj.session,
-            PDF: "PDF",
-          },
-          {
-            projection: {
-              _id: 0,
-              EnrolmentNumber: 1,
-              RollNumber: 1,
-              MajorDiscipline1: 1,
-              MajorDiscipline2: 1,
-              MajorDiscipline3: 1,
-              MajorDiscipline1Practical: 1,
-              MajorDiscipline2Practical: 1,
-              MajorDiscipline3Practical: 1,
-              MinorDiscipline: 1,
-              MinorDisciplinePractical: 1,
-            },
-          }
-        )
-        .toArray();
-    }
-
-    // ============================================
-    // ROLL MAP
-    // ============================================
-
-    const rollMap = new Map();
-
-    RollData.forEach((roll) => {
-      if (!rollMap.has(roll.EnrolmentNumber)) {
-        rollMap.set(roll.EnrolmentNumber, roll);
-      }
-    });
-
-    // ============================================
-    // FINAL DATA
-    // ============================================
-
-    const FinalData = ProfileData
-      .map((profile) => {
-
-        const rollInfo = rollMap.get(
-          profile.EnrolmentNumber
-        );
+        const rollInfo = rollMap.get(profile.EnrolmentNumber);
 
         if (!rollInfo) return null;
 
-        // ----------------------------------------
-        // 7 YEARS COURSE COMPLETION PERIOD
-        // ----------------------------------------
+        // --------------------------------------------
+        // MAXIMUM 7 YEARS VALIDITY CHECK
+        // APPLICABLE TO ALL ATTENDANCE TYPES
+        // --------------------------------------------
 
-        if (myobj.attendanceType === "Eligible") {
+        const admissionYear = getSessionYear(profile.YearOfAdmission);
 
-          const admissionYear = getSessionYear(
-            profile.YearOfAdmission
-          );
+        if (admissionYear === null) return null;
 
-          if (admissionYear === null) return null;
+        // Admission year is counted as year 1.
+        // Example: Admission 2020
+        // Valid years: 2020 to 2026
 
-          // Admission year is counted as year 1.
-          // Example: Admission 2020
-          // Valid years: 2020 to 2026
+        const lastAllowedYear = admissionYear + 6;
 
-          const lastAllowedYear = admissionYear + 6;
-
-          if (selectedSessionYear > lastAllowedYear) {
-            return null;
-          }
+        if (selectedSessionYear > lastAllowedYear) {
+          return null;
         }
+
+        // --------------------------------------------
+        // FINAL STUDENT OBJECT
+        // --------------------------------------------
 
         return {
           PRG_CODE: profile.PRG_CODE,
           ProgrameName: profile.ProgrameName,
           YearOfAdmission: profile.YearOfAdmission,
+
           EnrolmentNumber: profile.EnrolmentNumber,
           Name: profile.Name,
           FatherName: profile.FatherName,
           MotherName: profile.MotherName,
+
           ABCIdNumber: profile.ABCIdNumber,
           Candidature: profile.Candidature,
+
           Session: profile.Session,
           Unit: profile.Unit,
 
@@ -5994,23 +6009,19 @@ static getAttendanceNep = async (req, res) => {
           Major1: rollInfo.MajorDiscipline1,
           Major2: rollInfo.MajorDiscipline2,
 
-          MajorDiscipline1Practical:
-            rollInfo.MajorDiscipline1Practical,
+          MajorDiscipline1Practical: rollInfo.MajorDiscipline1Practical,
 
-          MajorDiscipline2Practical:
-            rollInfo.MajorDiscipline2Practical,
+          MajorDiscipline2Practical: rollInfo.MajorDiscipline2Practical,
 
           ...(myobj.PRG === "PRE008" && {
             Major3: rollInfo.MajorDiscipline3 ?? "NA",
 
-            MajorDiscipline3Practical:
-              rollInfo.MajorDiscipline3Practical,
+            MajorDiscipline3Practical: rollInfo.MajorDiscipline3Practical,
           }),
 
           Minor: rollInfo.MinorDiscipline,
 
-          MinorDisciplinePractical:
-            rollInfo.MinorDisciplinePractical,
+          MinorDisciplinePractical: rollInfo.MinorDisciplinePractical,
 
           // --------------------------------------
           // ELIGIBLE RESULT DETAILS
@@ -6018,6 +6029,7 @@ static getAttendanceNep = async (req, res) => {
 
           ...(myobj.attendanceType === "Eligible" && {
             ResultSession: rollInfo.Session,
+
             OverAllResult: rollInfo.OverAllResult,
 
             Major1Status: rollInfo.Major1Status,
@@ -6026,228 +6038,43 @@ static getAttendanceNep = async (req, res) => {
             MinorStatus: rollInfo.MinorStatus,
           }),
         };
-      })
-      .filter((profile) => profile !== null);
+      }).filter((profile) => profile !== null);
 
-      // console.log("Final Data", FinalData.length)
+      // ============================================
+      // FINAL CONFIRMATION
+      // ============================================
 
-    // ============================================
-    // RESPONSE
-    // ============================================
+      // console.log("----------------------------------");
+      // console.log("Final Attendance Data:", FinalData.length);
+      // console.log("----------------------------------");
 
-    return res.status(200).send({
-      message: "Attendance API is working fine",
-      FinalData,
-    });
+      // ============================================
+      // RESPONSE
+      // ============================================
 
-  } catch (error) {
+      return res.status(200).send({
+        message: "Attendance API is working fine",
+        attendanceType: myobj.attendanceType,
+        totalRecords: FinalData.length,
+        FinalData,
+      });
+    } catch (error) {
+      console.error("getAttendanceNep Error:", error);
 
-    console.error("getAttendanceNep Error:", error);
-
-    return res.status(500).send({
-      message: "Error fetching attendance data",
-      error: error.message,
-    });
-
-  } finally {
-
-    if (client) await client.close();
-
-  }
-};
-
-
-
-
+      return res.status(500).send({
+        message: "Error fetching attendance data",
+        error: error.message,
+      });
+    } finally {
+      if (client) await client.close();
+    }
+  };
 
 
+  // ============================================================
+  // Marksheet API
+  // ============================================================
 
-
-
-
-
-
-
-
-
-
-//   // ============================================================
-//   // Attendance Sheet API
-//   // ============================================================
-
-  
-// static getAttendanceNep = async (req, res) => {
-//   const myobj = req.body;
-
-//   // console.log("Myobje", myobj)
-//   let client;
-
-//   try {
-//     // =====================================
-//     // 1. MONGODB CONNECTION
-//     // =====================================
-//     client = new MongoClient(URL);
-//     await client.connect();
-
-//     // =====================================
-//     // 2. COLLECTION NAMES
-//     // =====================================
-//     const profileCollection =
-//       myobj.sem.toString().slice(0, 3) + "_PROFILE";
-
-//     const resultCollection = myobj.sem + "_RESULT";
-
-//     // =====================================
-//     // 3. FETCH PROFILE DATA
-//     // =====================================
-//     const ProfileData = await client
-//       .db("NepUG")
-//       .collection(profileCollection)
-//       .find({
-//         // Session: myobj.session,
-//         PDF: "PDF",
-//         Candidature: "Active",
-//         Unit: myobj.unit,
-//       })
-//       .toArray();
-
-//     // =====================================
-//     // 4. FETCH RESULT DATA
-//     // =====================================
-//     const RollData = await client
-//       .db("NepUG")
-//       .collection(resultCollection)
-//       .find(
-//         { Session: myobj.session, PDF: "PDF" },
-//         {
-//           projection: {
-//             _id: 0,
-//             EnrolmentNumber: 1,
-//             RollNumber: 1,
-
-//             MajorDiscipline1: 1,
-//             MajorDiscipline2: 1,
-//             MajorDiscipline3: 1,
-
-//             MajorDiscipline1Practical: 1,
-//             MajorDiscipline2Practical: 1,
-//             MajorDiscipline3Practical: 1,
-
-//             MinorDiscipline: 1,
-//             MinorDisciplinePractical: 1,
-//           },
-//         }
-//       )
-//       .toArray();
-
-//     // =====================================
-//     // 5. CREATE RESULT LOOKUP
-//     // =====================================
-//     const rollMap = new Map(
-//       RollData.map((roll) => [
-//         roll.EnrolmentNumber,
-//         roll,
-//       ])
-//     );
-
-//     // =====================================
-//     // 6. MERGE PROFILE AND RESULT DATA
-//     // =====================================
-//     const FinalData = ProfileData
-//       .map((profile) => {
-//         const rollInfo = rollMap.get(
-//           profile.EnrolmentNumber
-//         );
-
-//         // Result record not found
-//         if (!rollInfo) {
-//           return null;
-//         }
-
-//         return {
-//           // ---------------------------------
-//           // PROFILE INFORMATION
-//           // ---------------------------------
-//           PRG_CODE: profile.PRG_CODE,
-//           ProgrameName: profile.ProgrameName,
-//           YearOfAdmission: profile.YearOfAdmission,
-//           EnrolmentNumber: profile.EnrolmentNumber,
-
-//           Name: profile.Name,
-//           FatherName: profile.FatherName,
-//           MotherName: profile.MotherName,
-
-//           ABCIdNumber: profile.ABCIdNumber,
-//           Candidature: profile.Candidature,
-//           Session: profile.Session,
-//           Unit: profile.Unit,
-
-//           // ---------------------------------
-//           // ROLL INFORMATION
-//           // ---------------------------------
-//           RollNumber: rollInfo.RollNumber,
-
-//           // ---------------------------------
-//           // MAJOR DISCIPLINES
-//           // ---------------------------------
-//           Major1: rollInfo.MajorDiscipline1,
-//           Major2: rollInfo.MajorDiscipline2,
-
-//           MajorDiscipline1Practical:
-//             rollInfo.MajorDiscipline1Practical,
-
-//           MajorDiscipline2Practical:
-//             rollInfo.MajorDiscipline2Practical,
-
-//           // ---------------------------------
-//           // THIRD MAJOR (B.COM)
-//           // ---------------------------------
-//           ...(myobj.PRG === "PRE008" && {
-//             Major3: rollInfo.MajorDiscipline3 ?? "NA",
-
-//             MajorDiscipline3Practical:
-//               rollInfo.MajorDiscipline3Practical,
-//           }),
-
-//           // ---------------------------------
-//           // MINOR DISCIPLINE
-//           // ---------------------------------
-//           Minor: rollInfo.MinorDiscipline,
-
-//           MinorDisciplinePractical:
-//             rollInfo.MinorDisciplinePractical,
-//         };
-//       })
-//       .filter((profile) => profile !== null);
-
-//       // console.log("FinalData", FinalData)
-
-//     // =====================================
-//     // 7. SEND RESPONSE
-//     // =====================================
-//     return res.status(200).send({
-//       message: "Attendance API is working fine",
-//       FinalData,
-//     });
-
-
-//   } catch (error) {
-//     console.error("getAttendanceNep Error:", error);
-
-//     return res.status(500).send({
-//       message: "Error fetching attendance data",
-//       error: error.message,
-//     });
-
-//   } finally {
-//     // =====================================
-//     // 8. CLOSE MONGODB CONNECTION
-//     // =====================================
-//     if (client) {
-//       await client.close();
-//     }
-//   }
-// };
 
   static getNepMarksheet = async (req, res) => {
     const myobj = req.body;
@@ -6476,7 +6303,7 @@ static getAttendanceNep = async (req, res) => {
         Result: {
           PRG_CODE: PRG_CODE,
           Session: myobj.session,
-          EnrolmentNumber: row.en,
+          EnrolmentNumber: row.en.toString(),
           RollNumber: row.rn,
           YearCategory: YearCat,
 
@@ -7083,13 +6910,13 @@ static getAttendanceNep = async (req, res) => {
   };
 
   static getDisciplineDetails = async (req, res) => {
-    const  discipline = req.body.subject;
+    const discipline = req.body.subject;
     const semester = req.body.SEM.sem;
 
     const client = new MongoClient(URL);
-    
+
     try {
-      await client.connect(); 
+      await client.connect();
       const db = client.db("NEP");
       const collection = db.collection("DiciplineDetails");
       const disciplineDetails = await collection.findOne({
@@ -7103,7 +6930,7 @@ static getAttendanceNep = async (req, res) => {
           message: "Discipline details not found",
         });
       }
-      
+
       return res.status(200).json({
         status: "success",
         message: "Discipline details fetched successfully",
@@ -7118,10 +6945,9 @@ static getAttendanceNep = async (req, res) => {
     } finally {
       await client.close();
     }
-  }
+  };
 
   static getSticker = async (req, res) => {
-
     const client = new MongoClient(URL);
     try {
       await client.connect();
@@ -7150,10 +6976,852 @@ static getAttendanceNep = async (req, res) => {
     } finally {
       await client.close();
     }
+  };
 
-  }
+  static ReAdmission = async (req, res) => {
+    const yearBackCombinations = new Set(
+      [
+        ["Cancelled", "Semester Back (Provisionally Promoted)"],
+        ["ABSENT", "UFM"],
+        ["UFM", "ABSENT"],
+        ["UFM", "UFM"],
+        ["Semester Back (Provisionally Promoted)", "UFM"],
+        ["UFM", "Semester Back (Provisionally Promoted)"],
+        ["ABSENT", "ABSENT"],
+        ["ABSENT", "Semester Back (Provisionally Promoted)"],
+        ["Cancelled", "ABSENT"],
+        ["Semester Back (Provisionally Promoted)", "ABSENT"],
+        [
+          "Semester Back (Provisionally Promoted)",
+          "Semester Back (Provisionally Promoted)",
+        ],
+        ["Semester Back (Provisionally Promoted)", "Cancelled"],
+        ["ABSENT", "Cancelled"],
+      ].map(([odd, even]) => `${odd}|${even}`),
+    );
 
+    let client;
 
+    try {
+      client = new MongoClient(URL);
+      await client.connect();
+
+      // --------------------------------
+      // BASIC INFORMATION
+      // --------------------------------
+
+      const PrgCode = req.body.PRG;
+      const semester = req.body.semester;
+      const DB_CL = semester.slice(0, 3);
+      const semesterNumber = Number(semester.slice(3));
+      const nextSemesterNumber = semesterNumber + 1;
+
+      if (req.body.reAdmissionType !== "Ex-Student") {
+        return res.status(400).json({
+          status: "error",
+          message: "This API is currently for Ex-Student only.",
+        });
+      }
+
+      if (!Number.isFinite(semesterNumber)) {
+        return res.status(200).json({
+          status: "error",
+          message: "Invalid semester selected.",
+        });
+      }
+
+      // --------------------------------
+      // DATE
+      // --------------------------------
+
+      const date = new Date();
+      const day = String(date.getDate()).padStart(2, "0");
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const year = date.getFullYear();
+
+      const formattedDate = `${day}/${month}/${year}`;
+
+      // --------------------------------
+      // READ EXCEL
+      // --------------------------------
+
+      if (!req.file) {
+        return res.status(200).json({
+          status: "error",
+          message: "Please upload Excel file.",
+        });
+      }
+
+      const fileBuffer = req.file.buffer;
+      const workbook = XLSX.read(fileBuffer, { type: "buffer" });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+
+      const data = XLSX.utils.sheet_to_json(sheet);
+
+      const wrongRows = [];
+      const successRows = [];
+
+      // --------------------------------
+      // DATABASE COLLECTIONS
+      // --------------------------------
+
+      const AdmissionDB = client.db("NepUG");
+      const CoursesDB = client.db("COURSES");
+      const DisciplineDB = client.db("NEP");
+
+      const profileCollection = AdmissionDB.collection(`${DB_CL}_PROFILE`);
+
+      const selectedResultCollection = AdmissionDB.collection(
+        `${semester}_RESULT`,
+      );
+
+      const evenResultCollection = AdmissionDB.collection(
+        `${DB_CL}${nextSemesterNumber}_RESULT`,
+      );
+
+      const disciplineCollection = DisciplineDB.collection("Discipline");
+
+      const disciplineDetailsCollection =
+        DisciplineDB.collection("DiciplineDetails");
+
+      const paperCollection = DisciplineDB.collection("PaperDetails");
+
+      // --------------------------------
+      // HELPER: ADD FIELD
+      // --------------------------------
+
+      const addField = (target, fieldName, value, obtainedFieldName = null) => {
+        if (value !== null && value !== undefined && value !== "") {
+          target[fieldName] = value;
+
+          if (obtainedFieldName) {
+            target[obtainedFieldName] = "";
+          }
+        }
+      };
+
+      // --------------------------------
+      // HELPER: FIND DISCIPLINE
+      // --------------------------------
+
+      const getDiscipline = async (numberCode) => {
+        if (
+          numberCode === null ||
+          numberCode === undefined ||
+          numberCode === ""
+        ) {
+          return null;
+        }
+
+        const searchValues = [numberCode, String(numberCode).trim()];
+
+        const numericValue = Number(numberCode);
+
+        if (Number.isFinite(numericValue)) {
+          searchValues.push(numericValue);
+        }
+
+        return await disciplineCollection.findOne({
+          Number_Code: {
+            $in: [...new Set(searchValues)],
+          },
+        });
+      };
+
+      // --------------------------------
+      // HELPER: FIND DISCIPLINE DETAILS
+      // --------------------------------
+
+      const getDisciplineDetails = async (discipline) => {
+        if (!discipline?.DISCIPLINE) {
+          return null;
+        }
+
+        return await disciplineDetailsCollection.findOne({
+          DISCIPLINE: discipline.DISCIPLINE,
+        });
+      };
+
+      // --------------------------------
+      // HELPER: FIND BA/BSC PAPERS
+      // --------------------------------
+
+      const getUgPapers = async (category, stringCode) => {
+        if (!stringCode) {
+          return [];
+        }
+
+        const allPapers = await paperCollection
+          .find({
+            CBCS_CATEGORY: category,
+            String_Code: stringCode,
+            Semester: "I",
+          })
+          .toArray();
+
+        return {
+          theory: allPapers.filter(
+            (p) => p.TYPE === "THEORY" && p.COURSE_NAME !== "CIA",
+          ),
+
+          practical: allPapers.filter((p) => p.TYPE === "PRACTICAL"),
+        };
+      };
+
+      // --------------------------------
+      // HELPER: ADD BA/BSC MAJOR
+      // --------------------------------
+
+      const addUgMajor = (result, index, discipline, details, papers) => {
+        const prefix = `MajorDiscipline${index}`;
+
+        if (discipline?.DISCIPLINE) {
+          result[prefix] = discipline.DISCIPLINE;
+        }
+
+        addField(result, `${prefix}CiaMax`, details?.MajorCiaMax);
+
+        addField(result, `${prefix}TotalMax`, details?.MajorTotalMax);
+
+        addField(
+          result,
+          `${prefix}TotalCreditMax`,
+          details?.MajorTotalCreditMax,
+        );
+
+        // Theory Papers
+
+        papers.theory.forEach((paper, i) => {
+          const paperNumber = i + 1;
+          const paperPrefix = `${prefix}Paper${paperNumber}`;
+
+          addField(result, paperPrefix, paper.COURSE_NAME);
+
+          addField(
+            result,
+            `${paperPrefix}Max`,
+            details?.[`Major${paperNumber}Max`],
+          );
+
+          addField(
+            result,
+            `${paperPrefix}CreditMax`,
+            details?.[`Major${paperNumber}CreditMax`],
+          );
+        });
+
+        // Practical Paper
+
+        if (papers.practical[0]?.COURSE_NAME) {
+          addField(
+            result,
+            `${prefix}Practical`,
+            papers.practical[0].COURSE_NAME,
+          );
+
+          addField(result, `${prefix}PracticalMax`, details?.MajorPracticleMax);
+
+          addField(
+            result,
+            `${prefix}PracticalCreditMax`,
+            details?.MajorPracticleCreditMax,
+          );
+        }
+      };
+
+      // --------------------------------
+      // HELPER: ADD BA/BSC MINOR
+      // --------------------------------
+
+      const addUgMinor = (result, discipline, details, papers) => {
+        if (discipline?.DISCIPLINE) {
+          result.MinorDiscipline = discipline.DISCIPLINE;
+        }
+
+        addField(result, "MinorDisciplineCiaMax", details?.Minor1CiaMax);
+
+        addField(result, "MinorDisciplineTotalMax", details?.MinorTotalMax);
+
+        addField(
+          result,
+          "MinorDisciplineTotalCreditMax",
+          details?.MinorCreditMax,
+        );
+
+        // Minor Theory Paper
+
+        if (papers.theory[0]?.COURSE_NAME) {
+          addField(
+            result,
+            "MinorDisciplinePaper",
+            papers.theory[0].COURSE_NAME,
+          );
+
+          addField(result, "MinorDisciplinePaperMax", details?.Minor1Max);
+
+          addField(
+            result,
+            "MinorDisciplinePaperCreditMax",
+            details?.Minor1CreditMax,
+          );
+        }
+
+        // Minor Practical
+
+        if (papers.practical[0]?.COURSE_NAME) {
+          addField(
+            result,
+            "MinorDisciplinePractical",
+            papers.practical[0].COURSE_NAME,
+          );
+
+          addField(
+            result,
+            "MinorDisciplinePracticalMax",
+            details?.Minor1PracticleMax,
+          );
+
+          addField(
+            result,
+            "MinorDisciplinePracticalCreditMax",
+            details?.Minor1PracticleCreditMax,
+          );
+        }
+      };
+
+      // --------------------------------
+      // HELPER: ADD BCOM MAJOR
+      // --------------------------------
+
+      const addBcomMajor = (result, index, discipline, details, paper) => {
+        const prefix = `MajorDiscipline${index}`;
+
+        if (discipline?.DISCIPLINE) {
+          result[prefix] = discipline.DISCIPLINE;
+        }
+
+        addField(
+          result,
+          `${prefix}CiaMax`,
+          details?.MajorCiaMax,
+          `${prefix}CiaObtained`,
+        );
+
+        addField(
+          result,
+          `${prefix}TotalMax`,
+          details?.MajorTotalMax,
+          `${prefix}TotalObtained`,
+        );
+
+        addField(
+          result,
+          `${prefix}TotalCreditMax`,
+          details?.MajorTotalCreditMax,
+          `${prefix}TotalCreditObtained`,
+        );
+
+        if (paper?.COURSE_NAME) {
+          addField(result, `${prefix}Paper1`, paper.COURSE_NAME);
+
+          addField(
+            result,
+            `${prefix}Paper1Max`,
+            details?.Major1Max,
+            `${prefix}Paper1Obtained`,
+          );
+
+          addField(
+            result,
+            `${prefix}Paper1CreditMax`,
+            details?.Major1CreditMax,
+            `${prefix}Paper1CreditObtained`,
+          );
+        }
+      };
+
+      // --------------------------------
+      // HELPER: ADD BCOM MINOR
+      // --------------------------------
+
+      const addBcomMinor = (result, discipline, details, paper) => {
+        if (discipline?.DISCIPLINE) {
+          result.MinorDiscipline = discipline.DISCIPLINE;
+        }
+
+        if (paper?.COURSE_NAME) {
+          addField(result, "MinorDisciplinePaper", paper.COURSE_NAME);
+
+          addField(
+            result,
+            "MinorDisciplinePaperMax",
+            details?.Minor1Max,
+            "MinorDisciplinePaperObtained",
+          );
+
+          addField(
+            result,
+            "MinorDisciplinePaperCreditMax",
+            details?.Minor1CreditMax,
+            "MinorDisciplinePaperCreditObtained",
+          );
+
+          addField(
+            result,
+            "MinorDisciplineCiaMax",
+            details?.Minor1CiaMax,
+            "MinorDisciplineCiaObtained",
+          );
+
+          addField(
+            result,
+            "MinorDisciplineTotalMax",
+            details?.MinorTotalMax,
+            "MinorDisciplineTotalObtained",
+          );
+
+          addField(
+            result,
+            "MinorDisciplineCreditMax",
+            details?.MinorCreditMax,
+            "MinorDisciplineCreditObtained",
+          );
+        }
+      };
+
+      // --------------------------------
+      // PROCESS EACH EXCEL ROW
+      // --------------------------------
+
+      for (const row of data) {
+        const enrolmentNumber = String(row.en ?? "").trim();
+        const rollNumber = String(row.rn ?? "").trim();
+
+        // --------------------------------
+        // CHECK BASIC EXCEL DATA
+        // --------------------------------
+
+        if (!enrolmentNumber || !rollNumber) {
+          row.Reason = "Enrolment Number or Roll Number is missing";
+          wrongRows.push(row);
+          continue;
+        }
+
+        // --------------------------------
+        // CHECK PROGRAM
+        // --------------------------------
+
+        const program = await CoursesDB.collection("COURSES").findOne({
+          PRG_CODE: row.PRG_CODE,
+          TYPE: "NEP",
+        });
+
+        if (!program || program.PRG_CODE !== PrgCode) {
+          row.Reason = "Check Program Code";
+          wrongRows.push(row);
+          continue;
+        }
+
+        // --------------------------------
+        // CHECK PROFILE
+        // --------------------------------
+
+        const isCandidateExist = await profileCollection.findOne({
+          EnrolmentNumber: enrolmentNumber,
+          PDF: "PDF",
+        });
+
+        if (!isCandidateExist) {
+          row.Reason = "Active PROFILE record not found";
+          wrongRows.push(row);
+          continue;
+        }
+
+        // --------------------------------
+        // FIND ODD SEMESTER RESULT
+        // --------------------------------
+
+        const studentOddResult = await selectedResultCollection.findOne({
+          EnrolmentNumber: enrolmentNumber,
+          PDF: "PDF",
+        });
+
+        // --------------------------------
+        // FIND EVEN SEMESTER RESULT
+        // --------------------------------
+
+        const studentEvenResult = await evenResultCollection.findOne({
+          EnrolmentNumber: enrolmentNumber,
+          PDF: "PDF",
+        });
+
+        if (!studentOddResult || !studentEvenResult) {
+          row.Reason = "Odd or Even semester RESULT not found";
+          wrongRows.push(row);
+          continue;
+        }
+
+        // --------------------------------
+        // CHECK YEAR BACK COMBINATION
+        // --------------------------------
+
+        const oddResult = studentOddResult.OverAllResult;
+        const evenResult = studentEvenResult.OverAllResult;
+
+        const combination = `${oddResult}|${evenResult}`;
+
+        if (!yearBackCombinations.has(combination)) {
+          row.Reason = `Invalid Year Back Combination: ${combination}`;
+          wrongRows.push(row);
+          continue;
+        }
+
+        // --------------------------------
+        // CREATE NEW RESULT DOCUMENT
+        // --------------------------------
+
+        const newSession = req.body.session || studentOddResult.Session;
+
+        const resultData = {
+          PRG_CODE: PrgCode,
+          Session: newSession,
+          EnrolmentNumber: enrolmentNumber,
+          RollNumber: rollNumber,
+          YearCategory: "Ex-Student",
+          DateOfAdmission: formattedDate,
+        };
+
+        // --------------------------------
+        // BCOM: PRE008
+        // --------------------------------
+
+        if (PrgCode === "PRE008") {
+          const disciplineMajor1 = await getDiscipline(row.sb11);
+          const disciplineMajor2 = await getDiscipline(row.sb12);
+          const disciplineMajor3 = await getDiscipline(row.sb13);
+          const disciplineMinor = await getDiscipline(row.sb14);
+
+          const [
+            disciplineMajor1Details,
+            disciplineMajor2Details,
+            disciplineMajor3Details,
+            disciplineMinorDetails,
+          ] = await Promise.all([
+            getDisciplineDetails(disciplineMajor1),
+            getDisciplineDetails(disciplineMajor2),
+            getDisciplineDetails(disciplineMajor3),
+            getDisciplineDetails(disciplineMinor),
+          ]);
+
+          const [
+            paperMajorDiscipline1,
+            paperMajorDiscipline2,
+            paperMajorDiscipline3,
+            paperMinorDiscipline,
+          ] = await Promise.all([
+            paperCollection.findOne({
+              CBCS_CATEGORY: "MAJOR",
+              DISCIPLINE: disciplineMajor1Details?.DISCIPLINE,
+              Semester: "I",
+            }),
+
+            paperCollection.findOne({
+              CBCS_CATEGORY: "MAJOR",
+              DISCIPLINE: disciplineMajor2Details?.DISCIPLINE,
+              Semester: "I",
+            }),
+
+            paperCollection.findOne({
+              CBCS_CATEGORY: "MAJOR",
+              DISCIPLINE: disciplineMajor3Details?.DISCIPLINE,
+              Semester: "I",
+            }),
+
+            paperCollection.findOne({
+              CBCS_CATEGORY: "MINOR",
+              DISCIPLINE: disciplineMinorDetails?.DISCIPLINE,
+              Semester: "I",
+            }),
+          ]);
+
+          // Check all four disciplines
+
+          if (
+            !disciplineMajor1 ||
+            !disciplineMajor2 ||
+            !disciplineMajor3 ||
+            !disciplineMinor
+          ) {
+            row.Reason = "One or more B.Com disciplines not found";
+            wrongRows.push(row);
+            continue;
+          }
+
+          if (
+            !disciplineMajor1Details ||
+            !disciplineMajor2Details ||
+            !disciplineMajor3Details ||
+            !disciplineMinorDetails
+          ) {
+            row.Reason = "B.Com Discipline Details not found";
+            wrongRows.push(row);
+            continue;
+          }
+
+          // Add Major 1, 2 and 3
+
+          addBcomMajor(
+            resultData,
+            1,
+            disciplineMajor1,
+            disciplineMajor1Details,
+            paperMajorDiscipline1,
+          );
+
+          addBcomMajor(
+            resultData,
+            2,
+            disciplineMajor2,
+            disciplineMajor2Details,
+            paperMajorDiscipline2,
+          );
+
+          addBcomMajor(
+            resultData,
+            3,
+            disciplineMajor3,
+            disciplineMajor3Details,
+            paperMajorDiscipline3,
+          );
+
+          // Add Minor
+
+          addBcomMinor(
+            resultData,
+            disciplineMinor,
+            disciplineMinorDetails,
+            paperMinorDiscipline,
+          );
+        } else {
+          // --------------------------------
+          // BA / BSC: PRE006 / PRE007
+          // --------------------------------
+
+          const disciplineMajor1 = await getDiscipline(row.sb11);
+          const disciplineMajor2 = await getDiscipline(row.sb12);
+          const disciplineMinor = await getDiscipline(row.sb13);
+
+          const [
+            disciplineMajor1Details,
+            disciplineMajor2Details,
+            disciplineMinorDetails,
+          ] = await Promise.all([
+            getDisciplineDetails(disciplineMajor1),
+            getDisciplineDetails(disciplineMajor2),
+            getDisciplineDetails(disciplineMinor),
+          ]);
+
+          if (!disciplineMajor1 || !disciplineMajor2 || !disciplineMinor) {
+            row.Reason = "One or more BA/B.Sc disciplines not found";
+            wrongRows.push(row);
+            continue;
+          }
+
+          if (
+            !disciplineMajor1Details ||
+            !disciplineMajor2Details ||
+            !disciplineMinorDetails
+          ) {
+            row.Reason = "BA/B.Sc Discipline Details not found";
+            wrongRows.push(row);
+            continue;
+          }
+
+          const [papersMajor1, papersMajor2, papersMinor] = await Promise.all([
+            getUgPapers("MAJOR", disciplineMajor1.String_Code),
+            getUgPapers("MAJOR", disciplineMajor2.String_Code),
+            getUgPapers("MINOR", disciplineMinor.String_Code),
+          ]);
+
+          if (
+            !papersMajor1.theory.length ||
+            !papersMajor2.theory.length ||
+            !papersMinor.theory.length
+          ) {
+            row.Reason = "One or more BA/B.Sc papers not found";
+            wrongRows.push(row);
+            continue;
+          }
+
+          // Add Major 1
+
+          addUgMajor(
+            resultData,
+            1,
+            disciplineMajor1,
+            disciplineMajor1Details,
+            papersMajor1,
+          );
+
+          // Add Major 2
+
+          addUgMajor(
+            resultData,
+            2,
+            disciplineMajor2,
+            disciplineMajor2Details,
+            papersMajor2,
+          );
+
+          // Add Minor
+
+          addUgMinor(
+            resultData,
+            disciplineMinor,
+            disciplineMinorDetails,
+            papersMinor,
+          );
+        }
+
+        // --------------------------------
+        // ADD SKILL AND PDF
+        // --------------------------------
+
+        if (row.skil != null) {
+          resultData.Skill = row.skil;
+        }
+
+        resultData.PDF = "PDF";
+
+        // --------------------------------
+        // INSERT NEW RESULT FIRST
+        // --------------------------------
+
+        // console.log("New Ex-Student Result:", resultData);
+
+        // const insertResult =
+        await selectedResultCollection.insertOne(resultData);
+
+        // --------------------------------
+        // UPDATE OLD ODD RESULT
+        // --------------------------------
+
+        await selectedResultCollection.updateOne(
+          {
+            _id: studentOddResult._id,
+            PDF: "PDF",
+          },
+          {
+            $set: {
+              PDF: "---",
+            },
+          },
+        );
+
+        // --------------------------------
+        // UPDATE OLD EVEN RESULT
+        // --------------------------------
+
+        await evenResultCollection.updateOne(
+          {
+            _id: studentEvenResult._id,
+            PDF: "PDF",
+          },
+          {
+            $set: {
+              PDF: "---",
+            },
+          },
+        );
+
+        // --------------------------------
+        // ADD SUCCESS ROW
+        // --------------------------------
+
+        successRows.push({
+          EnrolmentNumber: enrolmentNumber,
+          RollNumber: resultData.RollNumber,
+          Name: resultData.Name,
+          Status: "Successfully ReAdmitted",
+        });
+
+        // console.log(
+        //   "Ex-Student ReAdmission Completed:",
+        //   enrolmentNumber,
+        //   insertResult.insertedId,
+        // );
+      }
+
+      // --------------------------------
+      // RETURN SUCCESS + WRONG ROWS EXCEL
+      // --------------------------------
+
+      if (successRows.length > 0 || wrongRows.length > 0) {
+        const wb = XLSX.utils.book_new();
+
+        // SUCCESS SHEET
+        if (successRows.length > 0) {
+          const successWS = XLSX.utils.json_to_sheet(successRows);
+
+          XLSX.utils.book_append_sheet(wb, successWS, "Success_Data");
+        }
+
+        // WRONG SHEET
+        if (wrongRows.length > 0) {
+          const wrongWS = XLSX.utils.json_to_sheet(wrongRows);
+
+          XLSX.utils.book_append_sheet(wb, wrongWS, "Wrong_Data");
+        }
+
+        const exportBuffer = XLSX.write(wb, {
+          type: "buffer",
+          bookType: "xlsx",
+        });
+
+        res.setHeader(
+          "Content-Disposition",
+          "attachment; filename=Ex_Student_ReAdmission_Report.xlsx",
+        );
+
+        res.setHeader(
+          "Content-Type",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        );
+
+        res.setHeader(
+          "X-Message",
+          `Success: ${successRows.length}, Wrong: ${wrongRows.length}`,
+        );
+
+        return res.send(exportBuffer);
+      }
+
+      // --------------------------------
+      // SUCCESS RESPONSE
+      // --------------------------------
+
+      return res.status(200).json({
+        status: "success",
+        message: "Ex-Student ReAdmission completed successfully.",
+        totalRecords: data.length,
+        insertedRecords: successRows.length,
+        wrongRecords: wrongRows.length,
+      });
+    } catch (error) {
+      console.error("ReAdmission Error:", error);
+
+      return res.status(200).json({
+        status: "error",
+        message: "Something went wrong while processing ReAdmission.",
+        error: error.message,
+      });
+    } finally {
+      if (client) {
+        await client.close();
+      }
+    }
+  };
 }
 
 export default userController;

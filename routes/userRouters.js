@@ -124,6 +124,7 @@ router.post('/getNepUnits', userController.getNEPUnits)
 router.post('/marksheetNEP', userController.getNepMarksheet)
 router.post('/registeredStudentNep', upload.single("file"), userController.RegisteredStudentNEP)
 router.post(`/saveProfileAndDocumentsCBCS/:type`, upload.array("documents"), userController.saveProfileAndDocumentsCBCS)
+router.post('/reAdmission', upload.single("file"), userController.ReAdmission)
 
 
 
