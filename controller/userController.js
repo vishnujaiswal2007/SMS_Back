@@ -613,14 +613,14 @@ class userController {
           message: "Profile Updated Succesfully",
         });
       } else {
-        res.status(400).send({
+        res.status(200).send({
           status: "Failed",
           message: "Unable to update profile",
         });
       }
     } catch (error) {
       console.log("Data for Update Error", error);
-      res.status(400).send({
+      res.status(200).send({
         status: "Failes",
         message: "Contact System Manager",
       });
@@ -636,7 +636,7 @@ class userController {
         message: "All is well",
       });
     } catch (error) {
-      res.status(400).send({
+      res.status(200).send({
         status: "Failes",
         message: "Their is some PRB",
       });
@@ -757,7 +757,7 @@ class userController {
         message: "All is well",
       });
     } catch (error) {
-      res.status(400).send({
+      res.status(200).send({
         status: "Failes",
         message: "Their is some PRB",
       });
@@ -1695,7 +1695,7 @@ class userController {
       });
     } catch (error) {
       console.log(error);
-      res.status(400).send({
+      res.status(200).send({
         status: "Failed",
         message: "There is some problem",
       });
@@ -1776,7 +1776,7 @@ class userController {
     const myobj = req.body;
 
     if (!req.file) {
-      return res.status(400).send({
+      return res.status(200).send({
         status: "Fail",
         message: "Excel file is required",
       });
@@ -2232,7 +2232,7 @@ class userController {
       const myobj = req.body;
 
       if (!myobj?.sem?.DB_CL || !myobj?.session) {
-        return res.status(400).json({
+        return res.status(200).json({
           status: "Fail",
           message: "Invalid request data",
         });
@@ -3276,7 +3276,7 @@ class userController {
         data: newData,
       });
     } else {
-      res.status(400).send({
+      res.status(200).send({
         status: "Fail",
         message: "Credentials are mismatch",
       });
@@ -3922,7 +3922,7 @@ class userController {
             // 🔥 YAHI PAR ADD KARNA HAI
             if (req.query.export === "excel") {
               if (!reportRows.length) {
-                return res.status(400).json({
+                return res.status(200).json({
                   message: "No data to export",
                 });
               }
@@ -4406,7 +4406,7 @@ class userController {
             // 🔥 YAHI PAR ADD KARNA HAI
             if (req.query.export === "excel") {
               if (!reportRows.length) {
-                return res.status(400).json({
+                return res.status(200).json({
                   message: "No data to export",
                 });
               }
@@ -4447,7 +4447,7 @@ class userController {
         }
       }
     } else {
-      return res.status(400).json({
+      return res.status(200).json({
         status: "Fail",
         message: "Student Not Found...",
       });
@@ -5323,7 +5323,7 @@ class userController {
       }
 
       if (documentInfo.length !== supportingFiles.length) {
-        return res.status(400).send({
+        return res.status(200).send({
           status: "failed",
           message:
             "Supporting document information does not match uploaded files.",
@@ -5354,8 +5354,9 @@ class userController {
         const oldCandidate = await collection.findOne({
           EnrolmentNumber: candidate.EnrolmentNumber,
           PDF: "PDF",
+          // Candidature: "Active",
         });
-
+        // console.log("Candidate Status", oldCandidate)
         // ======================================================
         // OLD PROFILE NOT FOUND
         // ======================================================
@@ -6070,11 +6071,9 @@ class userController {
     }
   };
 
-
   // ============================================================
   // Marksheet API
   // ============================================================
-
 
   static getNepMarksheet = async (req, res) => {
     const myobj = req.body;
@@ -6611,7 +6610,7 @@ class userController {
       // =========================================
 
       if (!hasProfile && !hasDocuments) {
-        return res.status(400).json({
+        return res.status(200).json({
           status: "error",
           message: "Nothing to save",
         });
@@ -6978,72 +6977,43 @@ class userController {
     }
   };
 
-  static ReAdmission = async (req, res) => {
-    const yearBackCombinations = new Set(
-      [
-        ["Cancelled", "Semester Back (Provisionally Promoted)"],
-        ["ABSENT", "UFM"],
-        ["UFM", "ABSENT"],
-        ["UFM", "UFM"],
-        ["Semester Back (Provisionally Promoted)", "UFM"],
-        ["UFM", "Semester Back (Provisionally Promoted)"],
-        ["ABSENT", "ABSENT"],
-        ["ABSENT", "Semester Back (Provisionally Promoted)"],
-        ["Cancelled", "ABSENT"],
-        ["Semester Back (Provisionally Promoted)", "ABSENT"],
-        [
-          "Semester Back (Provisionally Promoted)",
-          "Semester Back (Provisionally Promoted)",
-        ],
-        ["Semester Back (Provisionally Promoted)", "Cancelled"],
-        ["ABSENT", "Cancelled"],
-      ].map(([odd, even]) => `${odd}|${even}`),
-    );
+  // =====================================================
+  // RE-ADMISSION API
+  // =====================================================
 
+  static ReAdmission = async (req, res) => {
     let client;
 
     try {
-      client = new MongoClient(URL);
-      await client.connect();
-
-      // --------------------------------
-      // BASIC INFORMATION
-      // --------------------------------
+      // =====================================================
+      // 1. BASIC INFORMATION
+      // =====================================================
 
       const PrgCode = req.body.PRG;
       const semester = req.body.semester;
-      const DB_CL = semester.slice(0, 3);
-      const semesterNumber = Number(semester.slice(3));
-      const nextSemesterNumber = semesterNumber + 1;
+      const session = req.body.session;
+      const reAdmissionType = req.body.reAdmissionType;
 
-      if (req.body.reAdmissionType !== "Ex-Student") {
-        return res.status(400).json({
+      if (!["Ex-Student", "Semester Back"].includes(reAdmissionType)) {
+        return res.status(200).json({
           status: "error",
-          message: "This API is currently for Ex-Student only.",
+          message: "Invalid ReAdmission Type.",
         });
       }
 
-      if (!Number.isFinite(semesterNumber)) {
+      if (!semester || !/^(BAN|BSN|BCN)\d+$/.test(semester)) {
         return res.status(200).json({
           status: "error",
           message: "Invalid semester selected.",
         });
       }
 
-      // --------------------------------
-      // DATE
-      // --------------------------------
-
-      const date = new Date();
-      const day = String(date.getDate()).padStart(2, "0");
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const year = date.getFullYear();
-
-      const formattedDate = `${day}/${month}/${year}`;
-
-      // --------------------------------
-      // READ EXCEL
-      // --------------------------------
+      if (reAdmissionType === "Semester Back" && !session) {
+        return res.status(200).json({
+          status: "error",
+          message: "Please select Session.",
+        });
+      }
 
       if (!req.file) {
         return res.status(200).json({
@@ -7052,8 +7022,55 @@ class userController {
         });
       }
 
-      const fileBuffer = req.file.buffer;
-      const workbook = XLSX.read(fileBuffer, { type: "buffer" });
+      const DB_CL = semester.slice(0, 3);
+      const semesterNumber = Number(semester.slice(3));
+      const nextSemesterNumber = semesterNumber + 1;
+
+      // =====================================================
+      // 2. EX-STUDENT YEAR BACK COMBINATIONS
+      // =====================================================
+
+      const yearBackCombinations = new Set(
+        [
+          ["Cancelled", "Semester Back (Provisionally Promoted)"],
+          ["ABSENT", "UFM"],
+          ["UFM", "ABSENT"],
+          ["UFM", "UFM"],
+          ["Semester Back (Provisionally Promoted)", "UFM"],
+          ["UFM", "Semester Back (Provisionally Promoted)"],
+          ["ABSENT", "ABSENT"],
+          ["ABSENT", "Semester Back (Provisionally Promoted)"],
+          ["Cancelled", "ABSENT"],
+          ["Semester Back (Provisionally Promoted)", "ABSENT"],
+          [
+            "Semester Back (Provisionally Promoted)",
+            "Semester Back (Provisionally Promoted)",
+          ],
+          ["Semester Back (Provisionally Promoted)", "Cancelled"],
+          ["ABSENT", "Cancelled"],
+        ].map(([odd, even]) => `${odd}|${even}`),
+      );
+
+      // =====================================================
+      // 3. DATE
+      // =====================================================
+
+      const date = new Date();
+
+      const day = String(date.getDate()).padStart(2, "0");
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const year = date.getFullYear();
+
+      const formattedDate = `${day}/${month}/${year}`;
+
+      // =====================================================
+      // 4. READ EXCEL
+      // =====================================================
+
+      const workbook = XLSX.read(req.file.buffer, {
+        type: "buffer",
+      });
+
       const sheetName = workbook.SheetNames[0];
       const sheet = workbook.Sheets[sheetName];
 
@@ -7062,9 +7079,13 @@ class userController {
       const wrongRows = [];
       const successRows = [];
 
-      // --------------------------------
-      // DATABASE COLLECTIONS
-      // --------------------------------
+      // =====================================================
+      // 5. DATABASE CONNECTION
+      // =====================================================
+
+      client = new MongoClient(URL);
+
+      await client.connect();
 
       const AdmissionDB = client.db("NepUG");
       const CoursesDB = client.db("COURSES");
@@ -7087,9 +7108,9 @@ class userController {
 
       const paperCollection = DisciplineDB.collection("PaperDetails");
 
-      // --------------------------------
-      // HELPER: ADD FIELD
-      // --------------------------------
+      // =====================================================
+      // 6. COMMON HELPER FUNCTIONS
+      // =====================================================
 
       const addField = (target, fieldName, value, obtainedFieldName = null) => {
         if (value !== null && value !== undefined && value !== "") {
@@ -7101,9 +7122,9 @@ class userController {
         }
       };
 
-      // --------------------------------
-      // HELPER: FIND DISCIPLINE
-      // --------------------------------
+      // -----------------------------------------------------
+      // FIND DISCIPLINE
+      // -----------------------------------------------------
 
       const getDiscipline = async (numberCode) => {
         if (
@@ -7129,9 +7150,9 @@ class userController {
         });
       };
 
-      // --------------------------------
-      // HELPER: FIND DISCIPLINE DETAILS
-      // --------------------------------
+      // -----------------------------------------------------
+      // FIND DISCIPLINE DETAILS
+      // -----------------------------------------------------
 
       const getDisciplineDetails = async (discipline) => {
         if (!discipline?.DISCIPLINE) {
@@ -7143,13 +7164,16 @@ class userController {
         });
       };
 
-      // --------------------------------
-      // HELPER: FIND BA/BSC PAPERS
-      // --------------------------------
+      // -----------------------------------------------------
+      // FIND BA/BSC PAPERS
+      // -----------------------------------------------------
 
       const getUgPapers = async (category, stringCode) => {
         if (!stringCode) {
-          return [];
+          return {
+            theory: [],
+            practical: [],
+          };
         }
 
         const allPapers = await paperCollection
@@ -7169,9 +7193,9 @@ class userController {
         };
       };
 
-      // --------------------------------
-      // HELPER: ADD BA/BSC MAJOR
-      // --------------------------------
+      // =====================================================
+      // 7. BA/BSC MAJOR MAPPING
+      // =====================================================
 
       const addUgMajor = (result, index, discipline, details, papers) => {
         const prefix = `MajorDiscipline${index}`;
@@ -7190,7 +7214,7 @@ class userController {
           details?.MajorTotalCreditMax,
         );
 
-        // Theory Papers
+        // THEORY PAPERS
 
         papers.theory.forEach((paper, i) => {
           const paperNumber = i + 1;
@@ -7211,7 +7235,7 @@ class userController {
           );
         });
 
-        // Practical Paper
+        // PRACTICAL
 
         if (papers.practical[0]?.COURSE_NAME) {
           addField(
@@ -7230,9 +7254,9 @@ class userController {
         }
       };
 
-      // --------------------------------
-      // HELPER: ADD BA/BSC MINOR
-      // --------------------------------
+      // =====================================================
+      // 8. BA/BSC MINOR MAPPING
+      // =====================================================
 
       const addUgMinor = (result, discipline, details, papers) => {
         if (discipline?.DISCIPLINE) {
@@ -7249,7 +7273,7 @@ class userController {
           details?.MinorCreditMax,
         );
 
-        // Minor Theory Paper
+        // THEORY
 
         if (papers.theory[0]?.COURSE_NAME) {
           addField(
@@ -7267,7 +7291,7 @@ class userController {
           );
         }
 
-        // Minor Practical
+        // PRACTICAL
 
         if (papers.practical[0]?.COURSE_NAME) {
           addField(
@@ -7290,9 +7314,9 @@ class userController {
         }
       };
 
-      // --------------------------------
-      // HELPER: ADD BCOM MAJOR
-      // --------------------------------
+      // =====================================================
+      // 9. BCOM MAJOR MAPPING
+      // =====================================================
 
       const addBcomMajor = (result, index, discipline, details, paper) => {
         const prefix = `MajorDiscipline${index}`;
@@ -7341,9 +7365,9 @@ class userController {
         }
       };
 
-      // --------------------------------
-      // HELPER: ADD BCOM MINOR
-      // --------------------------------
+      // =====================================================
+      // 10. BCOM MINOR MAPPING
+      // =====================================================
 
       const addBcomMinor = (result, discipline, details, paper) => {
         if (discipline?.DISCIPLINE) {
@@ -7390,27 +7414,28 @@ class userController {
         }
       };
 
-      // --------------------------------
-      // PROCESS EACH EXCEL ROW
-      // --------------------------------
+      // =====================================================
+      // 11. PROCESS EACH EXCEL ROW
+      // =====================================================
 
       for (const row of data) {
         const enrolmentNumber = String(row.en ?? "").trim();
         const rollNumber = String(row.rn ?? "").trim();
 
-        // --------------------------------
-        // CHECK BASIC EXCEL DATA
-        // --------------------------------
+        // ---------------------------------------------------
+        // BASIC EXCEL VALIDATION
+        // ---------------------------------------------------
 
         if (!enrolmentNumber || !rollNumber) {
           row.Reason = "Enrolment Number or Roll Number is missing";
+
           wrongRows.push(row);
           continue;
         }
 
-        // --------------------------------
-        // CHECK PROGRAM
-        // --------------------------------
+        // ---------------------------------------------------
+        // PROGRAM VALIDATION
+        // ---------------------------------------------------
 
         const program = await CoursesDB.collection("COURSES").findOne({
           PRG_CODE: row.PRG_CODE,
@@ -7419,82 +7444,134 @@ class userController {
 
         if (!program || program.PRG_CODE !== PrgCode) {
           row.Reason = "Check Program Code";
+
           wrongRows.push(row);
           continue;
         }
 
-        // --------------------------------
-        // CHECK PROFILE
-        // --------------------------------
+        // ---------------------------------------------------
+        // PROFILE VALIDATION
+        // ---------------------------------------------------
 
         const isCandidateExist = await profileCollection.findOne({
           EnrolmentNumber: enrolmentNumber,
           PDF: "PDF",
         });
 
+        // console.log("Is Candidate", isCandidateExist)
+
         if (!isCandidateExist) {
           row.Reason = "Active PROFILE record not found";
+
           wrongRows.push(row);
           continue;
         }
 
-        // --------------------------------
-        // FIND ODD SEMESTER RESULT
-        // --------------------------------
+        // ===================================================
+        // 12. EX-STUDENT VALIDATION
+        // ===================================================
 
-        const studentOddResult = await selectedResultCollection.findOne({
-          EnrolmentNumber: enrolmentNumber,
-          PDF: "PDF",
-        });
+        let studentOddResult = null;
+        let studentEvenResult = null;
+        let oldSemesterBackResult = null;
 
-        // --------------------------------
-        // FIND EVEN SEMESTER RESULT
-        // --------------------------------
+        if (reAdmissionType === "Ex-Student") {
+          // FIND ODD RESULT
 
-        const studentEvenResult = await evenResultCollection.findOne({
-          EnrolmentNumber: enrolmentNumber,
-          PDF: "PDF",
-        });
+          studentOddResult = await selectedResultCollection.findOne({
+            EnrolmentNumber: enrolmentNumber,
+            PDF: "PDF",
+          });
 
-        if (!studentOddResult || !studentEvenResult) {
-          row.Reason = "Odd or Even semester RESULT not found";
-          wrongRows.push(row);
-          continue;
+          // FIND EVEN RESULT
+
+          studentEvenResult = await evenResultCollection.findOne({
+            EnrolmentNumber: enrolmentNumber,
+            PDF: "PDF",
+          });
+
+          if (!studentOddResult || !studentEvenResult) {
+            row.Reason = "Odd or Even semester RESULT not found";
+
+            wrongRows.push(row);
+            continue;
+          }
+
+          // CHECK YEAR BACK COMBINATION
+
+          const oddResult = studentOddResult.OverAllResult;
+          const evenResult = studentEvenResult.OverAllResult;
+
+          const combination = `${oddResult}|${evenResult}`;
+
+          if (!yearBackCombinations.has(combination)) {
+            row.Reason = `Invalid Year Back Combination: ${combination}`;
+
+            wrongRows.push(row);
+            continue;
+          }
         }
 
-        // --------------------------------
-        // CHECK YEAR BACK COMBINATION
-        // --------------------------------
+        // ===================================================
+        // 13. SEMESTER BACK VALIDATION
+        // ===================================================
+        else if (reAdmissionType === "Semester Back") {
+          // FIND OLD SELECTED SEMESTER RESULT
 
-        const oddResult = studentOddResult.OverAllResult;
-        const evenResult = studentEvenResult.OverAllResult;
+          oldSemesterBackResult = await selectedResultCollection.findOne({
+            EnrolmentNumber: enrolmentNumber,
+            PDF: "PDF",
+          });
 
-        const combination = `${oddResult}|${evenResult}`;
+          if (!oldSemesterBackResult) {
+            row.Reason = "Previous Semester RESULT not found";
 
-        if (!yearBackCombinations.has(combination)) {
-          row.Reason = `Invalid Year Back Combination: ${combination}`;
-          wrongRows.push(row);
-          continue;
+            wrongRows.push(row);
+            continue;
+          }
+
+          // CHECK SEMESTER BACK ELIGIBILITY
+
+          if (
+            ![
+              "ABSENT",
+              "Cancelled (UC)",
+              "Semester Back (Provisionally Promoted)",
+            ].includes(oldSemesterBackResult.OverAllResult)
+          ) {
+            row.Reason = `Not Eligible for Semester Back: ${oldSemesterBackResult.OverAllResult}`;
+
+            wrongRows.push(row);
+            continue;
+          }
         }
 
-        // --------------------------------
-        // CREATE NEW RESULT DOCUMENT
-        // --------------------------------
+        // ===================================================
+        // 14. CREATE NEW RESULT DOCUMENT
+        // ===================================================
 
-        const newSession = req.body.session || studentOddResult.Session;
+        const newSession =
+          reAdmissionType === "Semester Back"
+            ? session
+            : req.body.session || studentOddResult.Session;
 
         const resultData = {
           PRG_CODE: PrgCode,
+
           Session: newSession,
+
           EnrolmentNumber: enrolmentNumber,
+
           RollNumber: rollNumber,
-          YearCategory: "Ex-Student",
+
+          YearCategory: reAdmissionType,
+
           DateOfAdmission: formattedDate,
         };
 
-        // --------------------------------
-        // BCOM: PRE008
-        // --------------------------------
+        // ===================================================
+        // 15. BCOM: PRE008
+        // ===================================================
 
         if (PrgCode === "PRE008") {
           const disciplineMajor1 = await getDiscipline(row.sb11);
@@ -7545,7 +7622,7 @@ class userController {
             }),
           ]);
 
-          // Check all four disciplines
+          // CHECK DISCIPLINES
 
           if (
             !disciplineMajor1 ||
@@ -7554,9 +7631,12 @@ class userController {
             !disciplineMinor
           ) {
             row.Reason = "One or more B.Com disciplines not found";
+
             wrongRows.push(row);
             continue;
           }
+
+          // CHECK DISCIPLINE DETAILS
 
           if (
             !disciplineMajor1Details ||
@@ -7565,11 +7645,12 @@ class userController {
             !disciplineMinorDetails
           ) {
             row.Reason = "B.Com Discipline Details not found";
+
             wrongRows.push(row);
             continue;
           }
 
-          // Add Major 1, 2 and 3
+          // ADD MAJOR 1
 
           addBcomMajor(
             resultData,
@@ -7579,6 +7660,8 @@ class userController {
             paperMajorDiscipline1,
           );
 
+          // ADD MAJOR 2
+
           addBcomMajor(
             resultData,
             2,
@@ -7586,6 +7669,8 @@ class userController {
             disciplineMajor2Details,
             paperMajorDiscipline2,
           );
+
+          // ADD MAJOR 3
 
           addBcomMajor(
             resultData,
@@ -7595,7 +7680,7 @@ class userController {
             paperMajorDiscipline3,
           );
 
-          // Add Minor
+          // ADD MINOR
 
           addBcomMinor(
             resultData,
@@ -7603,11 +7688,12 @@ class userController {
             disciplineMinorDetails,
             paperMinorDiscipline,
           );
-        } else {
-          // --------------------------------
-          // BA / BSC: PRE006 / PRE007
-          // --------------------------------
+        }
 
+        // ===================================================
+        // 16. BA / BSC: PRE006 / PRE007
+        // ===================================================
+        else {
           const disciplineMajor1 = await getDiscipline(row.sb11);
           const disciplineMajor2 = await getDiscipline(row.sb12);
           const disciplineMinor = await getDiscipline(row.sb13);
@@ -7624,6 +7710,7 @@ class userController {
 
           if (!disciplineMajor1 || !disciplineMajor2 || !disciplineMinor) {
             row.Reason = "One or more BA/B.Sc disciplines not found";
+
             wrongRows.push(row);
             continue;
           }
@@ -7634,13 +7721,16 @@ class userController {
             !disciplineMinorDetails
           ) {
             row.Reason = "BA/B.Sc Discipline Details not found";
+
             wrongRows.push(row);
             continue;
           }
 
           const [papersMajor1, papersMajor2, papersMinor] = await Promise.all([
             getUgPapers("MAJOR", disciplineMajor1.String_Code),
+
             getUgPapers("MAJOR", disciplineMajor2.String_Code),
+
             getUgPapers("MINOR", disciplineMinor.String_Code),
           ]);
 
@@ -7650,11 +7740,12 @@ class userController {
             !papersMinor.theory.length
           ) {
             row.Reason = "One or more BA/B.Sc papers not found";
+
             wrongRows.push(row);
             continue;
           }
 
-          // Add Major 1
+          // ADD MAJOR 1
 
           addUgMajor(
             resultData,
@@ -7664,7 +7755,7 @@ class userController {
             papersMajor1,
           );
 
-          // Add Major 2
+          // ADD MAJOR 2
 
           addUgMajor(
             resultData,
@@ -7674,7 +7765,7 @@ class userController {
             papersMajor2,
           );
 
-          // Add Minor
+          // ADD MINOR
 
           addUgMinor(
             resultData,
@@ -7684,9 +7775,9 @@ class userController {
           );
         }
 
-        // --------------------------------
-        // ADD SKILL AND PDF
-        // --------------------------------
+        // ===================================================
+        // 17. ADD SKILL AND PDF
+        // ===================================================
 
         if (row.skil != null) {
           resultData.Skill = row.skil;
@@ -7694,50 +7785,98 @@ class userController {
 
         resultData.PDF = "PDF";
 
-        // --------------------------------
-        // INSERT NEW RESULT FIRST
-        // --------------------------------
+        // ===================================================
+        // 18. DATABASE INSERT / UPDATE
+        // ===================================================
 
-        // console.log("New Ex-Student Result:", resultData);
+        if (reAdmissionType === "Ex-Student") {
+          // -----------------------------------------------
+          // EX-STUDENT: INSERT NEW RESULT
+          // -----------------------------------------------
 
-        // const insertResult =
-        await selectedResultCollection.insertOne(resultData);
+          await selectedResultCollection.insertOne(resultData);
 
-        // --------------------------------
-        // UPDATE OLD ODD RESULT
-        // --------------------------------
+          // console.log("Ex-student Data ready for admission", resultData)
 
-        await selectedResultCollection.updateOne(
-          {
-            _id: studentOddResult._id,
-            PDF: "PDF",
-          },
-          {
-            $set: {
-              PDF: "---",
+          // -----------------------------------------------
+          // UPDATE OLD ODD RESULT
+          // -----------------------------------------------
+
+          await selectedResultCollection.updateOne(
+            {
+              _id: studentOddResult._id,
+              PDF: "PDF",
             },
-          },
-        );
-
-        // --------------------------------
-        // UPDATE OLD EVEN RESULT
-        // --------------------------------
-
-        await evenResultCollection.updateOne(
-          {
-            _id: studentEvenResult._id,
-            PDF: "PDF",
-          },
-          {
-            $set: {
-              PDF: "---",
+            {
+              $set: {
+                PDF: "---",
+              },
             },
-          },
-        );
+          );
 
-        // --------------------------------
-        // ADD SUCCESS ROW
-        // --------------------------------
+          // -----------------------------------------------
+          // UPDATE OLD EVEN RESULT
+          // -----------------------------------------------
+
+          await evenResultCollection.updateOne(
+            {
+              _id: studentEvenResult._id,
+              PDF: "PDF",
+            },
+            {
+              $set: {
+                PDF: "---",
+              },
+            },
+          );
+        } else if (reAdmissionType === "Semester Back") {
+          // -----------------------------------------------
+          // STEP 1: UPDATE OLD RESULT FIRST
+          // -----------------------------------------------
+
+          const oldResultUpdate = await selectedResultCollection.updateOne(
+            {
+              _id: oldSemesterBackResult._id,
+              PDF: "PDF",
+              OverAllResult: {
+                $in: [
+                  "Semester Back (Provisionally Promoted)",
+                  "ABSENT",
+                  "Cancelled (UC)",
+                  "UFM",
+                ],
+              },
+            },
+            {
+              $set: {
+                PDF: "---",
+              },
+            },
+          );
+
+          // -----------------------------------------------
+          // STEP 2: CHECK UPDATE SUCCESS
+          // -----------------------------------------------
+
+          if (oldResultUpdate.modifiedCount !== 1) {
+            row.Reason = "Unable to update previous Semester Back RESULT";
+
+            wrongRows.push(row);
+            continue;
+          }
+
+          // -----------------------------------------------
+          // STEP 3: INSERT NEW RESULT ONLY AFTER UPDATE
+          // -----------------------------------------------
+
+          await selectedResultCollection.insertOne(resultData);
+
+          // console.log("Semester Back Data inserted", resultData)
+        }
+
+        // ===================================================
+        // 19. SUCCESS ROW
+        // ===================================================
 
         successRows.push({
           EnrolmentNumber: enrolmentNumber,
@@ -7745,22 +7884,17 @@ class userController {
           Name: resultData.Name,
           Status: "Successfully ReAdmitted",
         });
-
-        // console.log(
-        //   "Ex-Student ReAdmission Completed:",
-        //   enrolmentNumber,
-        //   insertResult.insertedId,
-        // );
       }
 
-      // --------------------------------
-      // RETURN SUCCESS + WRONG ROWS EXCEL
-      // --------------------------------
+      // =====================================================
+      // 20. SUCCESS + WRONG DATA EXCEL REPORT
+      // =====================================================
 
       if (successRows.length > 0 || wrongRows.length > 0) {
         const wb = XLSX.utils.book_new();
 
         // SUCCESS SHEET
+
         if (successRows.length > 0) {
           const successWS = XLSX.utils.json_to_sheet(successRows);
 
@@ -7768,6 +7902,7 @@ class userController {
         }
 
         // WRONG SHEET
+
         if (wrongRows.length > 0) {
           const wrongWS = XLSX.utils.json_to_sheet(wrongRows);
 
@@ -7779,9 +7914,14 @@ class userController {
           bookType: "xlsx",
         });
 
+        const reportName =
+          reAdmissionType === "Semester Back"
+            ? "Semester_Back_ReAdmission_Report.xlsx"
+            : "Ex_Student_ReAdmission_Report.xlsx";
+
         res.setHeader(
           "Content-Disposition",
-          "attachment; filename=Ex_Student_ReAdmission_Report.xlsx",
+          `attachment; filename=${reportName}`,
         );
 
         res.setHeader(
@@ -7797,23 +7937,29 @@ class userController {
         return res.send(exportBuffer);
       }
 
-      // --------------------------------
-      // SUCCESS RESPONSE
-      // --------------------------------
+      // =====================================================
+      // 21. SUCCESS RESPONSE
+      // =====================================================
 
       return res.status(200).json({
         status: "success",
-        message: "Ex-Student ReAdmission completed successfully.",
+
+        message: `${reAdmissionType} ReAdmission completed successfully.`,
+
         totalRecords: data.length,
+
         insertedRecords: successRows.length,
+
         wrongRecords: wrongRows.length,
       });
     } catch (error) {
       console.error("ReAdmission Error:", error);
 
-      return res.status(200).json({
+      return res.status(500).json({
         status: "error",
+
         message: "Something went wrong while processing ReAdmission.",
+
         error: error.message,
       });
     } finally {

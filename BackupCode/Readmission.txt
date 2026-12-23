@@ -1,0 +1,846 @@
+static ReAdmission = async (req, res) => {
+    const yearBackCombinations = new Set(
+      [
+        ["Cancelled", "Semester Back (Provisionally Promoted)"],
+        ["ABSENT", "UFM"],
+        ["UFM", "ABSENT"],
+        ["UFM", "UFM"],
+        ["Semester Back (Provisionally Promoted)", "UFM"],
+        ["UFM", "Semester Back (Provisionally Promoted)"],
+        ["ABSENT", "ABSENT"],
+        ["ABSENT", "Semester Back (Provisionally Promoted)"],
+        ["Cancelled", "ABSENT"],
+        ["Semester Back (Provisionally Promoted)", "ABSENT"],
+        [
+          "Semester Back (Provisionally Promoted)",
+          "Semester Back (Provisionally Promoted)",
+        ],
+        ["Semester Back (Provisionally Promoted)", "Cancelled"],
+        ["ABSENT", "Cancelled"],
+      ].map(([odd, even]) => `${odd}|${even}`),
+    );
+
+    let client;
+
+    try {
+      client = new MongoClient(URL);
+      await client.connect();
+
+      // --------------------------------
+      // BASIC INFORMATION
+      // --------------------------------
+
+      const PrgCode = req.body.PRG;
+      const semester = req.body.semester;
+      const DB_CL = semester.slice(0, 3);
+      const semesterNumber = Number(semester.slice(3));
+      const nextSemesterNumber = semesterNumber + 1;
+
+      const reAdmissionType = req.body.reAdmissionType;
+
+      if (!["Ex-Student", "Semester Back"].includes(reAdmissionType)) {
+        return res.status(400).json({
+          status: "error",
+          message: "Invalid ReAdmission Type.",
+        });
+      }
+
+      if (!Number.isFinite(semesterNumber)) {
+        return res.status(200).json({
+          status: "error",
+          message: "Invalid semester selected.",
+        });
+      }
+
+      // --------------------------------
+      // DATE
+      // --------------------------------
+
+      const date = new Date();
+      const day = String(date.getDate()).padStart(2, "0");
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const year = date.getFullYear();
+
+      const formattedDate = `${day}/${month}/${year}`;
+
+      // --------------------------------
+      // READ EXCEL
+      // --------------------------------
+
+      if (!req.file) {
+        return res.status(200).json({
+          status: "error",
+          message: "Please upload Excel file.",
+        });
+      }
+
+      const fileBuffer = req.file.buffer;
+      const workbook = XLSX.read(fileBuffer, { type: "buffer" });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+
+      const data = XLSX.utils.sheet_to_json(sheet);
+
+      const wrongRows = [];
+      const successRows = [];
+
+      // --------------------------------
+      // DATABASE COLLECTIONS
+      // --------------------------------
+
+      const AdmissionDB = client.db("NepUG");
+      const CoursesDB = client.db("COURSES");
+      const DisciplineDB = client.db("NEP");
+
+      const profileCollection = AdmissionDB.collection(`${DB_CL}_PROFILE`);
+
+      const selectedResultCollection = AdmissionDB.collection(
+        `${semester}_RESULT`,
+      );
+
+      const evenResultCollection = AdmissionDB.collection(
+        `${DB_CL}${nextSemesterNumber}_RESULT`,
+      );
+
+      const disciplineCollection = DisciplineDB.collection("Discipline");
+
+      const disciplineDetailsCollection =
+        DisciplineDB.collection("DiciplineDetails");
+
+      const paperCollection = DisciplineDB.collection("PaperDetails");
+
+      // --------------------------------
+      // HELPER: ADD FIELD
+      // --------------------------------
+
+      const addField = (target, fieldName, value, obtainedFieldName = null) => {
+        if (value !== null && value !== undefined && value !== "") {
+          target[fieldName] = value;
+
+          if (obtainedFieldName) {
+            target[obtainedFieldName] = "";
+          }
+        }
+      };
+
+      // --------------------------------
+      // HELPER: FIND DISCIPLINE
+      // --------------------------------
+
+      const getDiscipline = async (numberCode) => {
+        if (
+          numberCode === null ||
+          numberCode === undefined ||
+          numberCode === ""
+        ) {
+          return null;
+        }
+
+        const searchValues = [numberCode, String(numberCode).trim()];
+
+        const numericValue = Number(numberCode);
+
+        if (Number.isFinite(numericValue)) {
+          searchValues.push(numericValue);
+        }
+
+        return await disciplineCollection.findOne({
+          Number_Code: {
+            $in: [...new Set(searchValues)],
+          },
+        });
+      };
+
+      // --------------------------------
+      // HELPER: FIND DISCIPLINE DETAILS
+      // --------------------------------
+
+      const getDisciplineDetails = async (discipline) => {
+        if (!discipline?.DISCIPLINE) {
+          return null;
+        }
+
+        return await disciplineDetailsCollection.findOne({
+          DISCIPLINE: discipline.DISCIPLINE,
+        });
+      };
+
+      // --------------------------------
+      // HELPER: FIND BA/BSC PAPERS
+      // --------------------------------
+
+      const getUgPapers = async (category, stringCode) => {
+        if (!stringCode) {
+          return [];
+        }
+
+        const allPapers = await paperCollection
+          .find({
+            CBCS_CATEGORY: category,
+            String_Code: stringCode,
+            Semester: "I",
+          })
+          .toArray();
+
+        return {
+          theory: allPapers.filter(
+            (p) => p.TYPE === "THEORY" && p.COURSE_NAME !== "CIA",
+          ),
+
+          practical: allPapers.filter((p) => p.TYPE === "PRACTICAL"),
+        };
+      };
+
+      // --------------------------------
+      // HELPER: ADD BA/BSC MAJOR
+      // --------------------------------
+
+      const addUgMajor = (result, index, discipline, details, papers) => {
+        const prefix = `MajorDiscipline${index}`;
+
+        if (discipline?.DISCIPLINE) {
+          result[prefix] = discipline.DISCIPLINE;
+        }
+
+        addField(result, `${prefix}CiaMax`, details?.MajorCiaMax);
+
+        addField(result, `${prefix}TotalMax`, details?.MajorTotalMax);
+
+        addField(
+          result,
+          `${prefix}TotalCreditMax`,
+          details?.MajorTotalCreditMax,
+        );
+
+        // Theory Papers
+
+        papers.theory.forEach((paper, i) => {
+          const paperNumber = i + 1;
+          const paperPrefix = `${prefix}Paper${paperNumber}`;
+
+          addField(result, paperPrefix, paper.COURSE_NAME);
+
+          addField(
+            result,
+            `${paperPrefix}Max`,
+            details?.[`Major${paperNumber}Max`],
+          );
+
+          addField(
+            result,
+            `${paperPrefix}CreditMax`,
+            details?.[`Major${paperNumber}CreditMax`],
+          );
+        });
+
+        // Practical Paper
+
+        if (papers.practical[0]?.COURSE_NAME) {
+          addField(
+            result,
+            `${prefix}Practical`,
+            papers.practical[0].COURSE_NAME,
+          );
+
+          addField(result, `${prefix}PracticalMax`, details?.MajorPracticleMax);
+
+          addField(
+            result,
+            `${prefix}PracticalCreditMax`,
+            details?.MajorPracticleCreditMax,
+          );
+        }
+      };
+
+      // --------------------------------
+      // HELPER: ADD BA/BSC MINOR
+      // --------------------------------
+
+      const addUgMinor = (result, discipline, details, papers) => {
+        if (discipline?.DISCIPLINE) {
+          result.MinorDiscipline = discipline.DISCIPLINE;
+        }
+
+        addField(result, "MinorDisciplineCiaMax", details?.Minor1CiaMax);
+
+        addField(result, "MinorDisciplineTotalMax", details?.MinorTotalMax);
+
+        addField(
+          result,
+          "MinorDisciplineTotalCreditMax",
+          details?.MinorCreditMax,
+        );
+
+        // Minor Theory Paper
+
+        if (papers.theory[0]?.COURSE_NAME) {
+          addField(
+            result,
+            "MinorDisciplinePaper",
+            papers.theory[0].COURSE_NAME,
+          );
+
+          addField(result, "MinorDisciplinePaperMax", details?.Minor1Max);
+
+          addField(
+            result,
+            "MinorDisciplinePaperCreditMax",
+            details?.Minor1CreditMax,
+          );
+        }
+
+        // Minor Practical
+
+        if (papers.practical[0]?.COURSE_NAME) {
+          addField(
+            result,
+            "MinorDisciplinePractical",
+            papers.practical[0].COURSE_NAME,
+          );
+
+          addField(
+            result,
+            "MinorDisciplinePracticalMax",
+            details?.Minor1PracticleMax,
+          );
+
+          addField(
+            result,
+            "MinorDisciplinePracticalCreditMax",
+            details?.Minor1PracticleCreditMax,
+          );
+        }
+      };
+
+      // --------------------------------
+      // HELPER: ADD BCOM MAJOR
+      // --------------------------------
+
+      const addBcomMajor = (result, index, discipline, details, paper) => {
+        const prefix = `MajorDiscipline${index}`;
+
+        if (discipline?.DISCIPLINE) {
+          result[prefix] = discipline.DISCIPLINE;
+        }
+
+        addField(
+          result,
+          `${prefix}CiaMax`,
+          details?.MajorCiaMax,
+          `${prefix}CiaObtained`,
+        );
+
+        addField(
+          result,
+          `${prefix}TotalMax`,
+          details?.MajorTotalMax,
+          `${prefix}TotalObtained`,
+        );
+
+        addField(
+          result,
+          `${prefix}TotalCreditMax`,
+          details?.MajorTotalCreditMax,
+          `${prefix}TotalCreditObtained`,
+        );
+
+        if (paper?.COURSE_NAME) {
+          addField(result, `${prefix}Paper1`, paper.COURSE_NAME);
+
+          addField(
+            result,
+            `${prefix}Paper1Max`,
+            details?.Major1Max,
+            `${prefix}Paper1Obtained`,
+          );
+
+          addField(
+            result,
+            `${prefix}Paper1CreditMax`,
+            details?.Major1CreditMax,
+            `${prefix}Paper1CreditObtained`,
+          );
+        }
+      };
+
+      // --------------------------------
+      // HELPER: ADD BCOM MINOR
+      // --------------------------------
+
+      const addBcomMinor = (result, discipline, details, paper) => {
+        if (discipline?.DISCIPLINE) {
+          result.MinorDiscipline = discipline.DISCIPLINE;
+        }
+
+        if (paper?.COURSE_NAME) {
+          addField(result, "MinorDisciplinePaper", paper.COURSE_NAME);
+
+          addField(
+            result,
+            "MinorDisciplinePaperMax",
+            details?.Minor1Max,
+            "MinorDisciplinePaperObtained",
+          );
+
+          addField(
+            result,
+            "MinorDisciplinePaperCreditMax",
+            details?.Minor1CreditMax,
+            "MinorDisciplinePaperCreditObtained",
+          );
+
+          addField(
+            result,
+            "MinorDisciplineCiaMax",
+            details?.Minor1CiaMax,
+            "MinorDisciplineCiaObtained",
+          );
+
+          addField(
+            result,
+            "MinorDisciplineTotalMax",
+            details?.MinorTotalMax,
+            "MinorDisciplineTotalObtained",
+          );
+
+          addField(
+            result,
+            "MinorDisciplineCreditMax",
+            details?.MinorCreditMax,
+            "MinorDisciplineCreditObtained",
+          );
+        }
+      };
+
+      // --------------------------------
+      // PROCESS EACH EXCEL ROW
+      // --------------------------------
+
+      for (const row of data) {
+        const enrolmentNumber = String(row.en ?? "").trim();
+        const rollNumber = String(row.rn ?? "").trim();
+
+        // --------------------------------
+        // CHECK BASIC EXCEL DATA
+        // --------------------------------
+
+        if (!enrolmentNumber || !rollNumber) {
+          row.Reason = "Enrolment Number or Roll Number is missing";
+          wrongRows.push(row);
+          continue;
+        }
+
+        // --------------------------------
+        // CHECK PROGRAM
+        // --------------------------------
+
+        const program = await CoursesDB.collection("COURSES").findOne({
+          PRG_CODE: row.PRG_CODE,
+          TYPE: "NEP",
+        });
+
+        if (!program || program.PRG_CODE !== PrgCode) {
+          row.Reason = "Check Program Code";
+          wrongRows.push(row);
+          continue;
+        }
+
+        // --------------------------------
+        // CHECK PROFILE
+        // --------------------------------
+
+        const isCandidateExist = await profileCollection.findOne({
+          EnrolmentNumber: enrolmentNumber,
+          PDF: "PDF",
+        });
+
+        if (!isCandidateExist) {
+          row.Reason = "Active PROFILE record not found";
+          wrongRows.push(row);
+          continue;
+        }
+
+        // --------------------------------
+        // FIND ODD SEMESTER RESULT
+        // --------------------------------
+
+        const studentOddResult = await selectedResultCollection.findOne({
+          EnrolmentNumber: enrolmentNumber,
+          PDF: "PDF",
+        });
+
+        // --------------------------------
+        // FIND EVEN SEMESTER RESULT
+        // --------------------------------
+
+        const studentEvenResult = await evenResultCollection.findOne({
+          EnrolmentNumber: enrolmentNumber,
+          PDF: "PDF",
+        });
+
+        if (!studentOddResult || !studentEvenResult) {
+          row.Reason = "Odd or Even semester RESULT not found";
+          wrongRows.push(row);
+          continue;
+        }
+
+        // --------------------------------
+        // CHECK YEAR BACK COMBINATION
+        // --------------------------------
+
+        const oddResult = studentOddResult.OverAllResult;
+        const evenResult = studentEvenResult.OverAllResult;
+
+        const combination = `${oddResult}|${evenResult}`;
+
+        if (!yearBackCombinations.has(combination)) {
+          row.Reason = `Invalid Year Back Combination: ${combination}`;
+          wrongRows.push(row);
+          continue;
+        }
+
+        // --------------------------------
+        // CREATE NEW RESULT DOCUMENT
+        // --------------------------------
+
+        const newSession = req.body.session || studentOddResult.Session;
+
+        const resultData = {
+          PRG_CODE: PrgCode,
+          Session: newSession,
+          EnrolmentNumber: enrolmentNumber,
+          RollNumber: rollNumber,
+          YearCategory: "Ex-Student",
+          DateOfAdmission: formattedDate,
+        };
+
+        // --------------------------------
+        // BCOM: PRE008
+        // --------------------------------
+
+        if (PrgCode === "PRE008") {
+          const disciplineMajor1 = await getDiscipline(row.sb11);
+          const disciplineMajor2 = await getDiscipline(row.sb12);
+          const disciplineMajor3 = await getDiscipline(row.sb13);
+          const disciplineMinor = await getDiscipline(row.sb14);
+
+          const [
+            disciplineMajor1Details,
+            disciplineMajor2Details,
+            disciplineMajor3Details,
+            disciplineMinorDetails,
+          ] = await Promise.all([
+            getDisciplineDetails(disciplineMajor1),
+            getDisciplineDetails(disciplineMajor2),
+            getDisciplineDetails(disciplineMajor3),
+            getDisciplineDetails(disciplineMinor),
+          ]);
+
+          const [
+            paperMajorDiscipline1,
+            paperMajorDiscipline2,
+            paperMajorDiscipline3,
+            paperMinorDiscipline,
+          ] = await Promise.all([
+            paperCollection.findOne({
+              CBCS_CATEGORY: "MAJOR",
+              DISCIPLINE: disciplineMajor1Details?.DISCIPLINE,
+              Semester: "I",
+            }),
+
+            paperCollection.findOne({
+              CBCS_CATEGORY: "MAJOR",
+              DISCIPLINE: disciplineMajor2Details?.DISCIPLINE,
+              Semester: "I",
+            }),
+
+            paperCollection.findOne({
+              CBCS_CATEGORY: "MAJOR",
+              DISCIPLINE: disciplineMajor3Details?.DISCIPLINE,
+              Semester: "I",
+            }),
+
+            paperCollection.findOne({
+              CBCS_CATEGORY: "MINOR",
+              DISCIPLINE: disciplineMinorDetails?.DISCIPLINE,
+              Semester: "I",
+            }),
+          ]);
+
+          // Check all four disciplines
+
+          if (
+            !disciplineMajor1 ||
+            !disciplineMajor2 ||
+            !disciplineMajor3 ||
+            !disciplineMinor
+          ) {
+            row.Reason = "One or more B.Com disciplines not found";
+            wrongRows.push(row);
+            continue;
+          }
+
+          if (
+            !disciplineMajor1Details ||
+            !disciplineMajor2Details ||
+            !disciplineMajor3Details ||
+            !disciplineMinorDetails
+          ) {
+            row.Reason = "B.Com Discipline Details not found";
+            wrongRows.push(row);
+            continue;
+          }
+
+          // Add Major 1, 2 and 3
+
+          addBcomMajor(
+            resultData,
+            1,
+            disciplineMajor1,
+            disciplineMajor1Details,
+            paperMajorDiscipline1,
+          );
+
+          addBcomMajor(
+            resultData,
+            2,
+            disciplineMajor2,
+            disciplineMajor2Details,
+            paperMajorDiscipline2,
+          );
+
+          addBcomMajor(
+            resultData,
+            3,
+            disciplineMajor3,
+            disciplineMajor3Details,
+            paperMajorDiscipline3,
+          );
+
+          // Add Minor
+
+          addBcomMinor(
+            resultData,
+            disciplineMinor,
+            disciplineMinorDetails,
+            paperMinorDiscipline,
+          );
+        } else {
+          // --------------------------------
+          // BA / BSC: PRE006 / PRE007
+          // --------------------------------
+
+          const disciplineMajor1 = await getDiscipline(row.sb11);
+          const disciplineMajor2 = await getDiscipline(row.sb12);
+          const disciplineMinor = await getDiscipline(row.sb13);
+
+          const [
+            disciplineMajor1Details,
+            disciplineMajor2Details,
+            disciplineMinorDetails,
+          ] = await Promise.all([
+            getDisciplineDetails(disciplineMajor1),
+            getDisciplineDetails(disciplineMajor2),
+            getDisciplineDetails(disciplineMinor),
+          ]);
+
+          if (!disciplineMajor1 || !disciplineMajor2 || !disciplineMinor) {
+            row.Reason = "One or more BA/B.Sc disciplines not found";
+            wrongRows.push(row);
+            continue;
+          }
+
+          if (
+            !disciplineMajor1Details ||
+            !disciplineMajor2Details ||
+            !disciplineMinorDetails
+          ) {
+            row.Reason = "BA/B.Sc Discipline Details not found";
+            wrongRows.push(row);
+            continue;
+          }
+
+          const [papersMajor1, papersMajor2, papersMinor] = await Promise.all([
+            getUgPapers("MAJOR", disciplineMajor1.String_Code),
+            getUgPapers("MAJOR", disciplineMajor2.String_Code),
+            getUgPapers("MINOR", disciplineMinor.String_Code),
+          ]);
+
+          if (
+            !papersMajor1.theory.length ||
+            !papersMajor2.theory.length ||
+            !papersMinor.theory.length
+          ) {
+            row.Reason = "One or more BA/B.Sc papers not found";
+            wrongRows.push(row);
+            continue;
+          }
+
+          // Add Major 1
+
+          addUgMajor(
+            resultData,
+            1,
+            disciplineMajor1,
+            disciplineMajor1Details,
+            papersMajor1,
+          );
+
+          // Add Major 2
+
+          addUgMajor(
+            resultData,
+            2,
+            disciplineMajor2,
+            disciplineMajor2Details,
+            papersMajor2,
+          );
+
+          // Add Minor
+
+          addUgMinor(
+            resultData,
+            disciplineMinor,
+            disciplineMinorDetails,
+            papersMinor,
+          );
+        }
+
+        // --------------------------------
+        // ADD SKILL AND PDF
+        // --------------------------------
+
+        if (row.skil != null) {
+          resultData.Skill = row.skil;
+        }
+
+        resultData.PDF = "PDF";
+
+        // --------------------------------
+        // INSERT NEW RESULT FIRST
+        // --------------------------------
+
+        // console.log("New Ex-Student Result:", resultData);
+
+        // const insertResult =
+        await selectedResultCollection.insertOne(resultData);
+
+        // --------------------------------
+        // UPDATE OLD ODD RESULT
+        // --------------------------------
+
+        await selectedResultCollection.updateOne(
+          {
+            _id: studentOddResult._id,
+            PDF: "PDF",
+          },
+          {
+            $set: {
+              PDF: "---",
+            },
+          },
+        );
+
+        // --------------------------------
+        // UPDATE OLD EVEN RESULT
+        // --------------------------------
+
+        await evenResultCollection.updateOne(
+          {
+            _id: studentEvenResult._id,
+            PDF: "PDF",
+          },
+          {
+            $set: {
+              PDF: "---",
+            },
+          },
+        );
+
+        // --------------------------------
+        // ADD SUCCESS ROW
+        // --------------------------------
+
+        successRows.push({
+          EnrolmentNumber: enrolmentNumber,
+          RollNumber: resultData.RollNumber,
+          Name: resultData.Name,
+          Status: "Successfully ReAdmitted",
+        });
+
+        // console.log(
+        //   "Ex-Student ReAdmission Completed:",
+        //   enrolmentNumber,
+        //   insertResult.insertedId,
+        // );
+      }
+
+      // --------------------------------
+      // RETURN SUCCESS + WRONG ROWS EXCEL
+      // --------------------------------
+
+      if (successRows.length > 0 || wrongRows.length > 0) {
+        const wb = XLSX.utils.book_new();
+
+        // SUCCESS SHEET
+        if (successRows.length > 0) {
+          const successWS = XLSX.utils.json_to_sheet(successRows);
+
+          XLSX.utils.book_append_sheet(wb, successWS, "Success_Data");
+        }
+
+        // WRONG SHEET
+        if (wrongRows.length > 0) {
+          const wrongWS = XLSX.utils.json_to_sheet(wrongRows);
+
+          XLSX.utils.book_append_sheet(wb, wrongWS, "Wrong_Data");
+        }
+
+        const exportBuffer = XLSX.write(wb, {
+          type: "buffer",
+          bookType: "xlsx",
+        });
+
+        res.setHeader(
+          "Content-Disposition",
+          "attachment; filename=Ex_Student_ReAdmission_Report.xlsx",
+        );
+
+        res.setHeader(
+          "Content-Type",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        );
+
+        res.setHeader(
+          "X-Message",
+          `Success: ${successRows.length}, Wrong: ${wrongRows.length}`,
+        );
+
+        return res.send(exportBuffer);
+      }
+
+      // --------------------------------
+      // SUCCESS RESPONSE
+      // --------------------------------
+
+      return res.status(200).json({
+        status: "success",
+        message: "Ex-Student ReAdmission completed successfully.",
+        totalRecords: data.length,
+        insertedRecords: successRows.length,
+        wrongRecords: wrongRows.length,
+      });
+    } catch (error) {
+      console.error("ReAdmission Error:", error);
+
+      return res.status(200).json({
+        status: "error",
+        message: "Something went wrong while processing ReAdmission.",
+        error: error.message,
+      });
+    } finally {
+      if (client) {
+        await client.close();
+      }
+    }
+  };
